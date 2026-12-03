@@ -75,7 +75,7 @@ jobs:
               await page.waitForFunction(()=>window.TIME_FRACTURE_CHARACTER?.().ready,null,{timeout:28000});
               await page.waitForFunction(()=>window.TIME_FRACTURE_CHARACTER?.().jeansReady,null,{timeout:25000});
               console.log('RIGGED HUMAN READY',JSON.stringify(await page.evaluate('TIME_FRACTURE_CHARACTER()')));
-              console.log('HERO ARM JOINTS',JSON.stringify(await page.evaluate(()=>Object.keys(tfImportedHero.bones).filter(x=>/wrist|arm/i.test(x)))));
+              console.log('RIGGED HUMAN CHECK',JSON.stringify(await page.evaluate('TIME_FRACTURE_CHARACTER()')));
               console.log('GAME READY',JSON.stringify(await page.evaluate('__qa.start()')));
               console.log('PICKUP START',JSON.stringify(await page.evaluate('__qa.pickup()')));
               async function frame(group,i,f){
