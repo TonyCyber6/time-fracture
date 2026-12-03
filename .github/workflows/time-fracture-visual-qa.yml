@@ -85,7 +85,7 @@ jobs:
                 console.log(group,i,f,JSON.stringify(info));
                 frames.push({group,i,f,...info});
               }
-              let i=0;for(const f of [.12,.39,.58,.86])await frame('pickup',i++,f);
+              let i=0;for(const f of [.12,.39,.58,.86,.97])await frame('pickup',i++,f);
               console.log('PICKUP END',JSON.stringify(await page.evaluate('__qa.toEnd()')));
               console.log('OPEN START',JSON.stringify(await page.evaluate('__qa.open()')));
               for(const f of [.25,.94])await frame('opening_wide',i++,f);
