@@ -804,3 +804,158 @@ updateCamera=function(dt){
  return output;
 };
 console.info('TIME FRACTURE QA: first-person physical under-bed grab insert and hard cut enabled');
+
+
+// TIME FRACTURE 2026-12-03: photographed prop styling + coherent close-up.
+// Director's rule: don't frame the stylized character rig at 30 cm from the lens.
+const tfWatchWoodCanvas=document.createElement('canvas');
+tfWatchWoodCanvas.width=512;tfWatchWoodCanvas.height=512;
+const tfWood2D=tfWatchWoodCanvas.getContext('2d');
+tfWood2D.fillStyle='#60402a';tfWood2D.fillRect(0,0,512,512);
+let tfSeed=23123;
+function tfRand(){tfSeed=(1664525*tfSeed+1013904223)>>>0;return tfSeed/4294967296}
+for(let n=0;n<1450;n++){
+ const y=tfRand()*512;
+ tfWood2D.strokeStyle=tfRand()>.45?'rgba(190,137,78,.045)':'rgba(19,10,6,.058)';
+ tfWood2D.lineWidth=.35+tfRand()*2.0;tfWood2D.beginPath();
+ const x=tfRand()*512;tfWood2D.moveTo(x,y);tfWood2D.bezierCurveTo(x+70,y+3*tfRand(),x+180,y-3*tfRand(),512,y+2*tfRand());tfWood2D.stroke();
+}
+const tfWoodTexture=new THREE.CanvasTexture(tfWatchWoodCanvas);
+tfWoodTexture.colorSpace=THREE.SRGBColorSpace;tfWoodTexture.anisotropy=4;
+const tfWoodMat=new THREE.MeshStandardMaterial({map:tfWoodTexture,color:0xf3e0c7,metalness:0,roughness:.79});
+bottom.material=tfWoodMat;lid.material=tfWoodMat;
+velvet.material=new THREE.MeshStandardMaterial({color:0x302035,roughness:1});
+const tfWatchDialCanvas=document.createElement('canvas');
+tfWatchDialCanvas.width=1024;tfWatchDialCanvas.height=1024;
+const c=tfWatchDialCanvas.getContext('2d'),C=512;
+c.clearRect(0,0,1024,1024);
+let gradient=c.createRadialGradient(C-120,C-120,48,C,C,490);
+gradient.addColorStop(0,'#fcf6df');gradient.addColorStop(.52,'#ece1be');gradient.addColorStop(.85,'#d4bd89');gradient.addColorStop(1,'#6a512e');
+c.fillStyle=gradient;c.beginPath();c.arc(C,C,495,0,Math.PI*2);c.fill();
+for(let r of [475,455,425,390,338]){
+ c.strokeStyle=r>455?'#7b602e':r>400?'#9e8655':'#b9a577';
+ c.lineWidth=r===455?15:4;c.beginPath();c.arc(C,C,r,0,Math.PI*2);c.stroke();
+}
+c.save();c.translate(C,C);
+for(let n=0;n<60;n++){
+ const a=n*Math.PI/30-Math.PI/2;
+ const r1=n%5===0?376:404,r2=420;
+ c.strokeStyle=n%5===0?'#413322':'#736045';c.lineWidth=n%5===0?6:2.2;
+ c.beginPath();c.moveTo(Math.cos(a)*r1,Math.sin(a)*r1);
+ c.lineTo(Math.cos(a)*r2,Math.sin(a)*r2);c.stroke();
+}
+const roman=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
+c.fillStyle='#382c20';c.font='bold 71px Georgia, serif';c.textAlign='center';c.textBaseline='middle';
+for(let n=0;n<12;n++){
+ let a=n*Math.PI/6-Math.PI/2;
+ c.fillText(roman[n],Math.cos(a)*290,Math.sin(a)*290+7);
+}
+c.font='29px Georgia,serif';c.fillStyle='#65543d';c.fillText('FRACTURE',0,-118);
+c.font='19px Georgia,serif';c.fillText('MECHANICAL • 1887',0,105);
+c.strokeStyle='rgba(97,76,48,.55)';c.lineWidth=2;
+c.beginPath();c.arc(0,174,60,0,Math.PI*2);c.stroke();
+for(let j=0;j<12;j++){
+ const a=j*Math.PI/6;c.beginPath();c.moveTo(Math.sin(a)*51,174-Math.cos(a)*51);
+ c.lineTo(Math.sin(a)*58,174-Math.cos(a)*58);c.stroke();
+}
+c.restore();
+const tfWatchDialTexture=new THREE.CanvasTexture(tfWatchDialCanvas);
+tfWatchDialTexture.colorSpace=THREE.SRGBColorSpace;
+watchDial.material=new THREE.MeshStandardMaterial({color:0xe4d0a2,metalness:.15,roughness:.38});
+bedroomWatch.rotation.set(-Math.PI/2,0,0);
+bedroomWatch.position.set(0,.455,0);
+bedroomWatch.scale.setScalar(.81);
+const tfDialPlane=new THREE.Mesh(new THREE.PlaneGeometry(.43,.43),new THREE.MeshStandardMaterial({
+ map:tfWatchDialTexture,transparent:true,roughness:.34,metalness:.08,side:THREE.DoubleSide,
+ polygonOffset:true,polygonOffsetFactor:-1
+}));
+tfDialPlane.position.z=.115;bedroomWatch.add(tfDialPlane);
+watchHand.position.z=.137;
+watchHand.material=new THREE.MeshStandardMaterial({color:0x25211d,metalness:.43,roughness:.3});
+const tfFaceRing=new THREE.Mesh(new THREE.TorusGeometry(.259,.017,10,64),
+ new THREE.MeshStandardMaterial({color:0xc4a062,metalness:.82,roughness:.22}));
+tfFaceRing.position.z=.128;bedroomWatch.add(tfFaceRing);
+const tfGlass=new THREE.Mesh(new THREE.CircleGeometry(.241,64),
+ new THREE.MeshPhysicalMaterial({color:0xffffff,metalness:0,roughness:.06,transparent:true,opacity:.10,
+ clearcoat:1,clearcoatRoughness:.06,side:THREE.DoubleSide,depthWrite:false}));
+tfGlass.position.z=.143;bedroomWatch.add(tfGlass);
+const tfTopLoop=new THREE.Mesh(new THREE.TorusGeometry(.067,.018,10,20),
+ new THREE.MeshStandardMaterial({color:0xb28d4c,metalness:.8,roughness:.28}));
+tfTopLoop.position.set(0,.37,.025);bedroomWatch.add(tfTopLoop);
+// Minimize the overscaled prop without changing unrelated historical chapters.
+const tfMacroBoxScale=.58;
+let tfMacroActive=false;
+const tfMacroHandMat=new THREE.MeshStandardMaterial({color:0xa57b64,roughness:.88,metalness:0});
+const tfMacroCloth=new THREE.MeshStandardMaterial({color:0x2b3d47,roughness:.94});
+const tfMacroHand=new THREE.Group();photoRoom.add(tfMacroHand);tfMacroHand.visible=false;
+const tfMacroPalm=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),tfMacroHandMat);
+tfMacroPalm.scale.set(.095,.042,.12);tfMacroHand.add(tfMacroPalm);
+for(let i=0;i<4;i++){
+ const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.014,.077,5,10),tfMacroHandMat);
+ finger.rotation.x=Math.PI/2;finger.position.set((i-1.5)*.042,-.004,-.115);
+ tfMacroHand.add(finger);
+}
+const tfMacroThumb=new THREE.Mesh(new THREE.CapsuleGeometry(.024,.054,5,10),tfMacroHandMat);
+tfMacroThumb.position.set(-.11,-.01,-.014);tfMacroThumb.rotation.z=-.8;tfMacroHand.add(tfMacroThumb);
+const tfMacroSleeve=new THREE.Mesh(new THREE.CylinderGeometry(.08,.095,1,18),tfMacroCloth);
+photoRoom.add(tfMacroSleeve);tfMacroSleeve.visible=false;
+function tfMacroArm(f){
+ const raise=soft((f-.22)/.46),retreat=soft((f-.75)/.19);
+ // The lid itself supplies the contact point; avoid a free-floating grip.
+ lidPivot.updateWorldMatrix(true,false);
+ const pos=lidPivot.localToWorld(new THREE.Vector3(.25,.08,.82));
+ photoRoom.worldToLocal(pos);
+ const wrist=pos.add(new THREE.Vector3(.02,.045+.03*raise,.03+.34*retreat));
+ const elbow=new THREE.Vector3(3.17,1.50,3.50+.35*retreat);
+ tfMacroHand.position.copy(wrist);tfMacroHand.rotation.set(-.22-.3*raise,0,-.35);
+ tfMacroHand.visible=f>.09&&retreat<.95;
+ const d=wrist.clone().sub(elbow);
+ tfMacroSleeve.position.copy(elbow).addScaledVector(d,.45);
+ tfMacroSleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());
+ tfMacroSleeve.scale.set(1,d.length()*.85,1);
+ tfMacroSleeve.visible=tfMacroHand.visible;
+}
+function tfMacroClean(){
+ tfMacroActive=false;tfMacroHand.visible=false;tfMacroSleeve.visible=false;
+ tfStageRightHand.visible=false;tfStageLeftHand.visible=false;
+}
+const tfMacroFormerTake=takeHomeWatch;
+takeHomeWatch=function(...args){tfMacroClean();hero.visible=true;return tfMacroFormerTake(...args)};
+openHomeBox=function(){
+ tfMacroActive=true;hero.visible=false; // no chest tubes, unrigged elbows, or torso over the watch
+ tfStageRightHand.visible=false;tfStageLeftHand.visible=false;
+ tfStageUnderSleeves.forEach(o=>o.visible=false);
+ woodenBox.position.set(3.50,1.00,2.55);
+ woodenBox.scale.setScalar(tfMacroBoxScale);
+ woodenBox.rotation.set(0,0,0);woodenBox.visible=true;
+ lidPivot.rotation.x=0;bedroomWatch.visible=false;
+ tfCh1BoxFill.intensity=.70;tfCh1BoxFill.visible=true;
+ let latch=false,tick=false;
+ film([
+  pose(163.08,2.06,3.85,163.50,1.15,2.55),
+  pose(163.23,1.91,3.49,163.50,1.25,2.55)
+ ],2.0,()=>{
+  film([
+   pose(163.26,1.84,3.35,163.50,1.27,2.56),
+   pose(163.30,1.80,3.29,163.50,1.30,2.56)
+  ],5.0,()=>{
+   tfMacroClean();lidPivot.rotation.x=-1.18;bedroomWatch.visible=true;
+   showDialog([
+    {who:'Narrator',text:'The brass clasp releases. Beneath the lid, an antique pocket watch rests in worn velvet.'},
+    {who:'Protagonist',text:'A pocket watch? Who left this here?'}
+   ],()=>{
+    state='homePickup';document.body.classList.remove('cinematic');
+    bedroomAction('Take the pocket watch  ·  E or click',takeHomeWatch);
+    updateObj('Take the pocket watch from the wooden box.');
+   });
+  },f=>{
+   hero.visible=false;
+   lidPivot.rotation.x=-1.18*soft((f-.21)/.43);
+   bedroomWatch.visible=f>.34;
+   tfMacroArm(f);
+   if(f>.24&&!latch){latch=true;if(typeof ch1Wood==='function')ch1Wood()}
+   if(f>.53&&!tick){tick=true;if(typeof ch1Tick==='function')ch1Tick()}
+  });
+ },f=>{hero.visible=false;tfMacroHand.visible=false;tfMacroSleeve.visible=false});
+};
+console.info('TIME FRACTURE: realistic antique watch and camera-safe box opening');
