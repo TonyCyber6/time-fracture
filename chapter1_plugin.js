@@ -497,3 +497,115 @@ takeHomeWatch=function(...args){
  return tfCh1PreviousTakeWatch(...args);
 };
 console.info('TIME FRACTURE: Chapter 1 anatomy and face-up pocket watch close-up enabled');
+
+// TIME FRACTURE Chapter 1: box follows an actual hand contact point.
+// The reach is a stationary interaction; the box does not translate before both hands arrive.
+function tfGrabAimWorld(side,target){
+ const idx=side===-1?0:1,u=hero.userData,upper=u.limbs[idx],elbow=u.elbows[idx];
+ const down=new THREE.Vector3(0,-1,0),sh=new THREE.Vector3(),sw=new THREE.Quaternion();
+ upper.quaternion.identity();elbow.quaternion.identity();hero.updateMatrixWorld(true);
+ upper.getWorldPosition(sh);
+ const dir=target.clone().sub(sh),dist=dir.length();
+ if(dist<.001)return;
+ dir.normalize();
+ const a=.65,b=.51,d=Math.min(dist,a+b-.014),along=(d*d+a*a-b*b)/(2*d);
+ const rise=Math.sqrt(Math.max(.0001,a*a-along*along));
+ const pole=new THREE.Vector3(-.20,-.08,side===-1?.95:-.95);
+ pole.addScaledVector(dir,-pole.dot(dir)).normalize();
+ const elbowWorld=sh.clone().addScaledVector(dir,along).addScaledVector(pole,rise);
+ upper.parent.getWorldQuaternion(sw);
+ upper.quaternion.setFromUnitVectors(down,elbowWorld.sub(sh).normalize().applyQuaternion(sw.invert()));
+ hero.updateMatrixWorld(true);upper.getWorldQuaternion(sw);
+ elbow.quaternion.setFromUnitVectors(down,target.clone().sub(elbow.getWorldPosition(new THREE.Vector3())).normalize().applyQuaternion(sw.invert()));
+ hero.updateMatrixWorld(true);
+}
+function tfGrabBoxWorld(){const p=new THREE.Vector3();woodenBox.getWorldPosition(p);return p;}
+function tfGrabFramePose(f){
+ const bend=soft((f-.06)/.24)*(1-soft((f-.78)/.20));
+ resetActing(hero);
+ hero.position.set(162.67+.12*bend,-.46*bend,2.54);
+ hero.rotation.set(0,Math.PI/2,0);
+ hero.userData.spine.position.y=1.13;
+ hero.userData.spine.rotation.x=.06+.62*bend;
+ for(let j=0;j<2;j++){
+  hero.userData.limbs[j+2].rotation.x=-1.04*bend;
+  hero.userData.knees[j].rotation.x=1.70*bend;
+ }
+ hero.userData.head.rotation.x=-.16*bend;
+}
+const tfGrabRestBox=new THREE.Vector3(3.42,.025,2.54);
+const tfGrabCarryBox=new THREE.Vector3(2.92,1.045,2.54);
+const tfGrabRGrip=new THREE.Vector3(-.25,.34,-.24);
+const tfGrabLGrip=new THREE.Vector3(-.25,.34,.24);
+let tfGrabOffset=new THREE.Vector3(),tfGrabContact=false;
+function tfGrabHandPoint(boxLocal,offset){
+ return new THREE.Vector3(160+boxLocal.x+offset.x,boxLocal.y+offset.y,boxLocal.z+offset.z);
+}
+function tfGrabHands(boxLocal,mix){
+ const right=tfGrabHandPoint(boxLocal,tfGrabRGrip);
+ const left=tfGrabHandPoint(boxLocal,tfGrabLGrip);
+ if(mix<1){
+  hero.updateMatrixWorld(true);
+  const r=hero.userData.hands[1].getWorldPosition(new THREE.Vector3());
+  const l=hero.userData.hands[0].getWorldPosition(new THREE.Vector3());
+  right.lerpVectors(r,right,mix);left.lerpVectors(l,left,mix);
+ }
+ tfGrabAimWorld(1,right);tfGrabAimWorld(-1,left);
+}
+tfCh1CarryPose=function(){
+ tfGrabFramePose(1);
+ hero.position.set(162.67,0,2.54);
+ tfGrabHands(tfGrabCarryBox,1);
+};
+discoverHomeBox=function(){
+ if(homePhase!=='opening'||boxFound)return;
+ boxFound=true;homeStatus();
+ if(typeof ch1HidePanel==='function')ch1HidePanel();
+ hero.visible=true;hero.scale.setScalar(.92);tfGrabContact=false;
+ woodenBox.scale.setScalar(.72);woodenBox.rotation.set(0,0,0);
+ woodenBox.position.copy(tfGrabRestBox);woodenBox.visible=true;
+ lidPivot.rotation.x=0;bedroomWatch.visible=false;tfCh1BoxFill.visible=true;
+ chapterCard('SOMETHING UNDER THE BED',2700);
+ let scrape=false,liftSound=false;
+ film([
+  pose(161.10,2.30,4.76,163.17,1.00,2.54),
+  pose(161.43,1.41,4.42,163.23,.41,2.54),
+  pose(161.55,1.28,4.29,163.17,.43,2.54),
+  pose(161.22,2.00,4.40,162.99,1.16,2.54)
+ ],8.8,()=>{
+  woodenBox.position.copy(tfGrabCarryBox);
+  tfCh1CarryPose();
+  showDialog([
+   {who:'Protagonist',text:'There is a box underneath the bed.'},
+   {who:'Protagonist',text:'I do not remember putting this here.'}
+  ],openHomeBox);
+ },f=>{
+  tfGrabFramePose(f);
+  const reach=soft((f-.23)/.17);
+  if(f<.40){
+   woodenBox.position.copy(tfGrabRestBox);
+   tfGrabHands(tfGrabRestBox,reach);
+  }else{
+   if(!tfGrabContact){
+    tfGrabHands(tfGrabRestBox,1);
+    const wrist=hero.userData.hands[1].getWorldPosition(new THREE.Vector3());
+    const boxWorld=tfGrabBoxWorld();tfGrabOffset.copy(boxWorld).sub(wrist);
+    tfGrabContact=true;
+   }
+   const pull=soft((f-.40)/.29),lift=soft((f-.70)/.25);
+   const desired=tfGrabRestBox.clone().lerp(tfGrabCarryBox,pull);
+   desired.y=tfGrabRestBox.y+(tfGrabCarryBox.y-tfGrabRestBox.y)*lift;
+   const wristGoal=new THREE.Vector3(160+desired.x,desired.y,desired.z).sub(tfGrabOffset);
+   tfGrabAimWorld(1,wristGoal);
+   const wrist=hero.userData.hands[1].getWorldPosition(new THREE.Vector3());
+   const boxWorld=wrist.add(tfGrabOffset);
+   woodenBox.position.set(boxWorld.x-160,boxWorld.y,boxWorld.z);
+   const left=tfGrabHandPoint(woodenBox.position,tfGrabLGrip);
+   tfGrabAimWorld(-1,left);
+   if(pull>.05&&!scrape){scrape=true;if(typeof ch1Wood==='function')ch1Wood()}
+   if(lift>.10&&!liftSound){liftSound=true;if(typeof ch1Wood==='function')ch1Wood()}
+  }
+ });
+};
+homeBoxTarget.fn=discoverHomeBox;
+console.info('TIME FRACTURE Chapter 1: wrist-anchored grab and stationary reach enabled');
