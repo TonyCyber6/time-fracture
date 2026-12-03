@@ -906,14 +906,14 @@ function tfMacroArm(f){
  const pos=lidPivot.localToWorld(new THREE.Vector3(.25,.08,.82));
  photoRoom.worldToLocal(pos);
  const wrist=pos.add(new THREE.Vector3(.02,.045+.03*raise,.03+.34*retreat));
- const elbow=new THREE.Vector3(3.17,1.50,3.50+.35*retreat);
+ const elbow=new THREE.Vector3(wrist.x+.16,wrist.y+.72,wrist.z-.68);
  tfMacroHand.position.copy(wrist);tfMacroHand.rotation.set(-.22-.3*raise,0,-.35);
  tfMacroHand.visible=f>.09&&f<.63;
  const d=wrist.clone().sub(elbow);
  tfMacroSleeve.position.copy(elbow).addScaledVector(d,.45);
  tfMacroSleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());
  tfMacroSleeve.scale.set(1,d.length()*.85,1);
- tfMacroSleeve.visible=false; // Keep the watch face clear: previous close-up was blocked by this giant sleeve.
+ tfMacroSleeve.visible=tfMacroHand.visible; // Forearm recedes BEHIND the lid instead of crossing the watch.
 }
 function tfMacroClean(){
  tfMacroActive=false;tfMacroHand.visible=false;tfMacroSleeve.visible=false;
@@ -959,3 +959,21 @@ openHomeBox=function(){
  },f=>{hero.visible=false;tfMacroHand.visible=false;tfMacroSleeve.visible=false});
 };
 console.info('TIME FRACTURE: realistic antique watch and camera-safe box opening');
+
+// Film-prop continuity: the two decorative strips were incorrectly attached to
+// the stationary box instead of its lid, creating floating rails across the clock.
+for(const piece of [...woodenBox.children]){
+ if(piece.isMesh && piece.geometry?.type==='BoxGeometry'
+   && Math.abs(piece.position.y-.526)<.012
+   && Math.abs(Math.abs(piece.position.z)-.33)<.012){
+   const oldZ=piece.position.z;
+   lidPivot.add(piece);
+   piece.position.set(0,.106,oldZ+.43);
+ }
+}
+tfMacroSleeve.geometry.dispose();
+tfMacroSleeve.geometry=new THREE.CylinderGeometry(.055,.07,1,14);
+latch.scale.set(.70,.65,.85);
+watchHand.geometry.dispose();
+watchHand.geometry=new THREE.BoxGeometry(.009,.14,.01);
+console.info('TIME FRACTURE: lid trim follows hinge; pocket-watch hand refined');
