@@ -680,10 +680,10 @@ discoverHomeBox=function(){
  tfCh1BoxFill.visible=true;chapterCard('SOMETHING UNDER THE BED',2450);
  let scraped=false,gripped=false,lifted=false;
  film([
-  pose(163.36,2.31,.44,163.52,.95,2.53),
-  pose(163.51,1.72,.28,163.73,.50,2.55),
-  pose(163.48,1.75,.25,163.46,.66,2.55),
-  pose(163.31,2.22,.48,163.41,1.20,2.55)
+  pose(163.03,2.24,4.91,163.66,.87,2.54),
+  pose(163.04,1.69,4.61,163.74,.45,2.55),
+  pose(163.02,1.73,4.51,163.49,.63,2.55),
+  pose(163.07,2.16,4.75,163.43,1.18,2.55)
  ],8.4,()=>{
   woodenBox.position.copy(tfStageBoxCarry);tfStageHold();
   showDialog([
