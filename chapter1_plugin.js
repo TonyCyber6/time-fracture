@@ -261,3 +261,106 @@ function tfFpsRefreshUI(){
 tfFpsRefreshUI();
 setInterval(tfFpsRefreshUI,160);
 console.info('TIME FRACTURE: FPS controls active, extra bedding hidden:',tfBedRemoved);
+
+
+// TIME FRACTURE Chapter One: corrected under-bed pickup (December 3).
+const tfPickupHeroStand=new THREE.Vector3(162.09,0,2.54);
+const tfPickupHeroKneel=new THREE.Vector3(162.34,0,2.54);
+const tfPickupBoxHold=new THREE.Vector3(2.86,1.02,2.54);
+function tfPickupHoldHands(){
+ const at=woodenBox.position;
+ aimHand(hero,-1,new THREE.Vector3(160+at.x-.02,at.y+.24,at.z+.22));
+ aimHand(hero,1,new THREE.Vector3(160+at.x-.02,at.y+.24,at.z-.22));
+}
+function tfPickupReadyPose(){
+ resetActing(hero);hero.position.copy(tfPickupHeroStand);
+ hero.rotation.set(0,Math.PI/2,0);
+ hero.userData.spine.rotation.x=.10;tfPickupHoldHands();
+}
+discoverHomeBox=function(){
+ if(homePhase!=='opening'||boxFound)return;
+ boxFound=true;homeStatus();
+ if(typeof ch1HidePanel==='function')ch1HidePanel();
+ hero.visible=true;hero.scale.setScalar(.92);resetActing(hero);
+ hero.position.copy(tfPickupHeroStand);hero.rotation.set(0,Math.PI/2,0);
+ woodenBox.scale.setScalar(.72);woodenBox.rotation.set(0,0,0);
+ woodenBox.position.copy(openingBoxPos);woodenBox.visible=true;
+ lidPivot.rotation.x=0;bedroomWatch.visible=false;
+ chapterCard('SOMETHING UNDER THE BED',3100);
+ let dragged=false,lifted=false;
+ film([
+  pose(160.55,2.25,4.52,162.65,.92,2.55),
+  pose(160.80,1.44,4.18,163.20,.37,2.55),
+  pose(160.98,1.32,4.07,163.10,.42,2.54),
+  pose(160.74,1.93,4.21,162.73,1.01,2.54)
+ ],8.8,()=>{
+  woodenBox.position.copy(tfPickupBoxHold);tfPickupReadyPose();
+  showDialog([
+   {who:'Protagonist',text:'Huh? There is something underneath my bed.'},
+   {who:'Protagonist',text:'A wooden box? How did this get here?'}
+  ],openHomeBox);
+ },f=>{
+  const kneel=soft((f-.055)/.24),drag=soft((f-.37)/.29),
+        lift=soft((f-.68)/.17),stand=soft((f-.82)/.17),squat=kneel*(1-stand);
+  hero.position.copy(tfPickupHeroStand).lerp(tfPickupHeroKneel,squat);
+  blendPose(hero,'stand','crouch',squat);
+  hero.userData.spine.position.y=1.13-.45*squat;
+  hero.userData.spine.rotation.x=.62*squat+.10*stand;
+  hero.userData.head.rotation.x=-.12*squat+.06*stand;
+  const enter=soft((f-.18)/.25);
+  const underX=openingBoxPos.x+(3.55-openingBoxPos.x)*enter;
+  woodenBox.position.x=underX+(tfPickupBoxHold.x-3.55)*drag;
+  woodenBox.position.z=openingBoxPos.z+(tfPickupBoxHold.z-openingBoxPos.z)*drag;
+  woodenBox.position.y=openingBoxPos.y+(tfPickupBoxHold.y-openingBoxPos.y)*lift;
+  const gripX=160+woodenBox.position.x-.02;
+  const handX=163.31+(gripX-163.31)*drag;
+  const handY=.28+((woodenBox.position.y+.23)-.28)*lift;
+  aimHand(hero,-1,new THREE.Vector3(handX,handY,2.76));
+  aimHand(hero,1,new THREE.Vector3(handX,handY,2.33));
+  if(f>.40&&!dragged){dragged=true;if(typeof ch1Wood==='function')ch1Wood()}
+  if(f>.73&&!lifted){lifted=true;if(typeof ch1Wood==='function')ch1Wood()}
+ });
+};
+homeBoxTarget.fn=discoverHomeBox;
+openHomeBox=function(){
+ woodenBox.position.copy(tfPickupBoxHold);tfPickupReadyPose();let opened=false;
+ film([
+  pose(160.77,2.02,4.16,162.75,1.13,2.54),
+  pose(161.00,1.71,3.94,162.88,1.23,2.54),
+  pose(161.12,1.66,3.90,162.86,1.26,2.54)
+ ],3.8,()=>{
+  tfPickupReadyPose();
+  showDialog([
+   {who:'Narrator',text:'The old brass latch clicks open. Inside the velvet lies a cracked antique pocket watch.'},
+   {who:'Protagonist',text:'A pocket watch? It looks broken.'}
+  ],()=>{
+   state='homePickup';document.body.classList.remove('cinematic');
+   bedroomAction('Take the pocket watch  ·  E or click',takeHomeWatch);
+   updateObj('Take the broken watch from the box.');
+  });
+ },f=>{
+  tfPickupReadyPose();lidPivot.rotation.x=-1.22*soft((f-.16)/.61);
+  bedroomWatch.visible=f>.45;hero.userData.head.rotation.x=.08*soft(f);
+  if(f>.27&&!opened){opened=true;if(typeof ch1Wood==='function')ch1Wood();if(typeof ch1Tick==='function')ch1Tick()}
+ });
+};
+const tfPickupOriginalTakeWatch=takeHomeWatch;
+takeHomeWatch=function(...args){
+ const result=tfPickupOriginalTakeWatch(...args);
+ if(haveWatch&&cinema){
+  hero.position.copy(tfPickupHeroStand);hero.rotation.set(0,Math.PI/2,0);
+  cinema.shots=[
+   pose(160.60,2.26,4.14,162.72,1.35,2.54),
+   pose(160.88,2.08,3.86,162.73,1.89,2.54),
+   pose(161.13,2.08,3.64,162.75,2.04,2.54)
+  ];
+  const oldMotion=cinema.motion;
+  cinema.motion=f=>{
+   if(oldMotion)oldMotion(f);
+   const rise=soft((f-.14)/.58);
+   aimHand(hero,1,new THREE.Vector3(162.79,1.21+.53*rise,2.48));
+  };
+ }
+ return result;
+};
+console.info('TIME FRACTURE: corrected crouch, reach, pull and box lift');
