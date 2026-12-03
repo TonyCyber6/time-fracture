@@ -761,7 +761,7 @@ console.info('TIME FRACTURE visual QA: newly staged pickup and clear watch inser
 // A foreground arm now extends all the way to each gripping hand, rather than
 // leaving the wrist floating above the box in the floor-level camera.
 const tfStageSleeveMaterial=new THREE.MeshStandardMaterial({color:0x293d49,roughness:.95,metalness:0});
-const tfStageUnderSleeves=[new THREE.Mesh(new THREE.CylinderGeometry(.11,.13,1,12),tfStageSleeveMaterial),new THREE.Mesh(new THREE.CylinderGeometry(.11,.13,1,12),tfStageSleeveMaterial)];
+const tfStageUnderSleeves=[new THREE.Mesh(new THREE.CylinderGeometry(.065,.075,1,12),tfStageSleeveMaterial),new THREE.Mesh(new THREE.CylinderGeometry(.065,.075,1,12),tfStageSleeveMaterial)];
 for(const sleeve of tfStageUnderSleeves){photoRoom.add(sleeve);sleeve.visible=false;sleeve.castShadow=true}
 function tfStageConnectSleeve(sleeve,wrist,origin){
  const vec=wrist.clone().sub(origin),length=vec.length();
@@ -792,7 +792,7 @@ updateCamera=function(dt){
  if(active&&active.duration===8.4&&active.shots?.length===4){
   const f=Math.min(1,active.elapsed/active.duration);
   if(f<.80){
-   camera.position.set(163.56,.37,3.45);
+   camera.position.set(164.02,.39,3.65);
    const p=woodenBox.position;
    camera.lookAt(160+p.x-.02,p.y+.21,p.z);
   }else{
