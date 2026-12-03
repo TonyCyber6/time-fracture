@@ -900,15 +900,15 @@ tfMacroThumb.position.set(-.11,-.01,-.014);tfMacroThumb.rotation.z=-.8;tfMacroHa
 const tfMacroSleeve=new THREE.Mesh(new THREE.CylinderGeometry(.08,.095,1,18),tfMacroCloth);
 photoRoom.add(tfMacroSleeve);tfMacroSleeve.visible=false;
 function tfMacroArm(f){
- const raise=soft((f-.22)/.46),retreat=soft((f-.75)/.19);
+ const raise=soft((f-.22)/.46),retreat=soft((f-.34)/.18);
  // The lid itself supplies the contact point; avoid a free-floating grip.
  lidPivot.updateWorldMatrix(true,false);
  const pos=lidPivot.localToWorld(new THREE.Vector3(.25,.08,.82));
  photoRoom.worldToLocal(pos);
- const wrist=pos.add(new THREE.Vector3(.02,.045+.03*raise,.03+.34*retreat));
+ const wrist=pos.add(new THREE.Vector3(.02,.045+.03*raise+.64*retreat,.03-.27*retreat));
  const elbow=new THREE.Vector3(wrist.x+.18,wrist.y+.86,wrist.z+.17);
  tfMacroHand.position.copy(wrist);tfMacroHand.rotation.set(-.22-.3*raise,0,-.35);
- tfMacroHand.visible=f>.09&&f<.63;
+ tfMacroHand.visible=f>.09&&f<.53;
  const d=wrist.clone().sub(elbow);
  tfMacroSleeve.position.copy(elbow).addScaledVector(d,.45);
  tfMacroSleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());
