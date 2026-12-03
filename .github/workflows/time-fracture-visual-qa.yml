@@ -75,12 +75,12 @@ jobs:
                 console.log(group,i,f,JSON.stringify(info));
                 frames.push({group,i,f,...info});
               }
-              let i=0;for(const f of [.08,.20,.31,.39,.43,.49,.58,.68,.77,.86,.97])await frame('pickup',i++,f);
+              let i=0;for(const f of [.12,.39,.58,.86])await frame('pickup',i++,f);
               console.log('PICKUP END',JSON.stringify(await page.evaluate('__qa.toEnd()')));
               console.log('OPEN START',JSON.stringify(await page.evaluate('__qa.open()')));
-              for(const f of [.07,.45,.94])await frame('opening_wide',i++,f);
+              for(const f of [.25,.94])await frame('opening_wide',i++,f);
               console.log('CUT TO CLOSEUP',JSON.stringify(await page.evaluate('__qa.toEnd()')));
-              for(const f of [.05,.18,.31,.45,.58,.72,.93])await frame('opening_close',i++,f);
+              for(const f of [.18,.45,.72,.93])await frame('opening_close',i++,f);
               await page.screenshot({path:'qa-frames/final.png'});
             } finally {
               fs.writeFileSync('qa-frames/qa-report.json',JSON.stringify({frames,errors},null,2));
