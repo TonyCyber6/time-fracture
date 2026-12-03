@@ -40,7 +40,7 @@ jobs:
                 frozen:true,
                 start(){intro();this.frozen=true;return this.info()},
                 pickup(){homePhase='opening';boxFound=false;discoverHomeBox();this.frozen=true;return this.info()},
-                set(f){if(!cinema)return {error:'cinema missing',state};cinema.elapsed=cinema.duration*Math.min(.995,Math.max(0,f));qaCameraBefore(0);return this.info()},
+                set(f){if(!cinema)return {error:'cinema missing',state};cinema.elapsed=cinema.duration*Math.min(.995,Math.max(0,f));qaCameraBefore(0);if(typeof tfHeroUpdate==='function')tfHeroUpdate(.22);return this.info()},
                 toEnd(){if(!cinema)return {error:'cinema missing'};cinema.elapsed=cinema.duration;qaCameraBefore(0);return this.info()},
                 open(){openHomeBox();this.frozen=true;return this.info()},
                 info(){const v=new THREE.Vector3(),p=new THREE.Vector3();
