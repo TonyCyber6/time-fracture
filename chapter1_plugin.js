@@ -1165,3 +1165,67 @@ update=function(dt,t,cinematicDt=dt){
 };
 tfBeginHeroLoad();
 console.info('TIME FRACTURE: 3D rigged-model integration initialized');
+
+
+// Rigged protagonist finishing: pose the actual skeletal arms at the box corners.
+// The previous mixer made the new human stand idle while the prop floated.
+tfStageBoxCarry.set(3.17,1.04,2.55);
+let tfHumanModelRestOffset=null;
+const tfRiggyUp=new THREE.Vector3(0,1,0);
+function tfBoneDelta(bone,from,to){
+ if(!bone||from.lengthSq()<.00001||to.lengthSq()<.00001)return;
+ from.normalize();to.normalize();
+ const change=new THREE.Quaternion().setFromUnitVectors(from,to);
+ const parentQ=bone.parent.getWorldQuaternion(new THREE.Quaternion());
+ const adjusted=parentQ.clone().invert().multiply(change).multiply(parentQ);
+ bone.quaternion.premultiply(adjusted);
+}
+function tfRigArmToTarget(upper,lower,wrist,target,side){
+ if(!upper||!lower||!wrist)return;
+ hero.updateMatrixWorld(true);
+ const shoulder=upper.getWorldPosition(new THREE.Vector3());
+ const e=lower.getWorldPosition(new THREE.Vector3());
+ const w=wrist.getWorldPosition(new THREE.Vector3());
+ const a=shoulder.distanceTo(e),b=e.distanceTo(w);
+ const to=target.clone().sub(shoulder),distance=to.length();
+ if(a<.045||b<.045||distance<.05)return;
+ const d=Math.max(.08,Math.min(distance,a+b-.018));
+ const dir=to.normalize();
+ const project=(d*d+a*a-b*b)/(2*d);
+ const height=Math.sqrt(Math.max(0,a*a-project*project));
+ const pole=new THREE.Vector3(-.25,-.9,side*.65);
+ pole.addScaledVector(dir,-pole.dot(dir)).normalize();
+ const elbowGoal=shoulder.clone().addScaledVector(dir,project).addScaledVector(pole,height);
+ tfBoneDelta(upper,e.clone().sub(shoulder),elbowGoal.clone().sub(shoulder));
+ hero.updateMatrixWorld(true);
+ const curE=lower.getWorldPosition(new THREE.Vector3());
+ const curW=wrist.getWorldPosition(new THREE.Vector3());
+ tfBoneDelta(lower,curW.sub(curE),target.clone().sub(curE));
+ hero.updateMatrixWorld(true);
+}
+function tfRigOnRender(){
+ if(!tfImportedHero.ready)return;
+ if(tfHumanModelRestOffset===null)tfHumanModelRestOffset=tfImportedHero.visual.position.y;
+ tfImportedHero.visual.position.y=tfHumanModelRestOffset+Math.max(0,-hero.position.y);
+ if(!hero.visible||!cinema||cinema.duration!==8.4)return;
+ const f=Math.min(1,cinema.elapsed/cinema.duration);
+ if(f<.79)return;
+ const progress=soft((f-.79)/.13);
+ if(progress<=0)return;
+ const b=woodenBox.position;
+ const L=new THREE.Vector3(160+b.x-.21,b.y+.17,b.z+.19);
+ const R=new THREE.Vector3(160+b.x-.21,b.y+.17,b.z-.19);
+ // Use the loaded armature (not the obsolete capsule shoulder joints).
+ const originalLeft=tfImportedHero.bones['Wrist.L'];
+ const originalRight=tfImportedHero.bones['Wrist.R'];
+ tfRigArmToTarget(tfImportedHero.bones['UpperArm.L'],
+   tfImportedHero.bones['LowerArm.L'],originalLeft,L,-1);
+ tfRigArmToTarget(tfImportedHero.bones['UpperArm.R'],
+   tfImportedHero.bones['LowerArm.R'],originalRight,R,1);
+}
+const tfRigOriginalRenderer=renderer.render.bind(renderer);
+renderer.render=function(sceneObject,viewCamera){
+ tfRigOnRender();
+ return tfRigOriginalRenderer(sceneObject,viewCamera);
+};
+console.info('TIME FRACTURE: true armature reach for wooden box enabled');
