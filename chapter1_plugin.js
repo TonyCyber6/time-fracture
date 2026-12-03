@@ -609,3 +609,198 @@ discoverHomeBox=function(){
 };
 homeBoxTarget.fn=discoverHomeBox;
 console.info('TIME FRACTURE Chapter 1: wrist-anchored grab and stationary reach enabled');
+
+
+// TIME FRACTURE · visual-QA reconstruction — staged contact, clear cameras.
+// All positions are PHOTO ROOM locals (world X = local X + 160).
+const tfStageBoxStart=new THREE.Vector3(4.04,.026,2.55);
+const tfStageBoxPull=new THREE.Vector3(3.37,.026,2.55);
+const tfStageBoxCarry=new THREE.Vector3(3.43,1.03,2.55);
+const tfStageRightHand=hero.userData.hands[1].clone(true);
+const tfStageLeftHand=hero.userData.hands[0].clone(true);
+photoRoom.add(tfStageRightHand,tfStageLeftHand);
+tfStageRightHand.visible=false;tfStageLeftHand.visible=false;
+let tfStagePOV=false;
+function tfStagePrepare(){
+ hero.visible=true;hero.scale.setScalar(.92);resetActing(hero);
+ hero.position.set(162.78,0,2.54);hero.rotation.set(0,Math.PI/2,0);
+ woodenBox.scale.setScalar(.72);woodenBox.visible=true;
+ woodenBox.rotation.set(0,0,0);
+ lidPivot.rotation.x=0;bedroomWatch.visible=false;
+ tfStageRightHand.visible=false;tfStageLeftHand.visible=false;tfStagePOV=false;
+}
+function tfStageHumanPose(f){
+ const bend=soft((f-.055)/.25)*(1-soft((f-.72)/.27));
+ const pull=soft((f-.43)/.23);
+ resetActing(hero);
+ hero.rotation.set(0,Math.PI/2,0);
+ hero.position.set(162.81-.41*pull+.02*bend,-.32*bend,2.54);
+ const u=hero.userData;
+ u.spine.position.y=1.13;
+ u.spine.rotation.x=.07+.17*bend; // avoid torso intersecting the thighs
+ u.head.rotation.x=-.11*bend;
+ u.limbs[2].rotation.x=-.94*bend;
+ u.limbs[3].rotation.x=-.73*bend;
+ u.knees[0].rotation.x=1.48*bend;
+ u.knees[1].rotation.x=1.08*bend;
+ u.ankles[0].rotation.x=-.38*bend;
+ u.ankles[1].rotation.x=-.24*bend;
+}
+function tfStageReachBox(boxAt,anticipate=1){
+ const front=new THREE.Vector3(160+boxAt.x-.30,boxAt.y+.34,boxAt.z);
+ const L=front.clone().add(new THREE.Vector3(.01,.01,.27));
+ const R=front.clone().add(new THREE.Vector3(.01,.01,-.27));
+ if(anticipate<1){
+  hero.updateMatrixWorld(true);
+  const l=hero.userData.hands[0].getWorldPosition(new THREE.Vector3());
+  const r=hero.userData.hands[1].getWorldPosition(new THREE.Vector3());
+  L.lerpVectors(l,L,anticipate);R.lerpVectors(r,R,anticipate);
+ }
+ tfGrabAimWorld(-1,L);
+ tfGrabAimWorld(1,R);
+}
+function tfStageHold(){
+ tfStageHumanPose(1);
+ hero.position.set(162.40,0,2.54);
+ tfStageReachBox(tfStageBoxCarry,1);
+}
+function tfStagePovHands(f){
+ const open=soft((f-.10)/.49);
+ const baseY=1.03;
+ tfStageLeftHand.position.set(3.12,baseY+.36,2.78);
+ tfStageLeftHand.rotation.set(-.25,0,-.15);
+ tfStageRightHand.position.set(3.40,baseY+.38+.52*open,2.89-.48*open);
+ tfStageRightHand.rotation.set(-.36-.48*open,.12,0);
+ tfStageLeftHand.visible=true;tfStageRightHand.visible=true;
+}
+discoverHomeBox=function(){
+ if(homePhase!=='opening'||boxFound)return;
+ boxFound=true;homeStatus();if(typeof ch1HidePanel==='function')ch1HidePanel();
+ tfStagePrepare();woodenBox.position.copy(tfStageBoxStart);
+ tfCh1BoxFill.visible=true;chapterCard('SOMETHING UNDER THE BED',2450);
+ let scraped=false,gripped=false,lifted=false;
+ film([
+  pose(163.16,.29,3.74,164.00,.24,2.55),
+  pose(163.14,.32,3.41,164.00,.25,2.55),
+  pose(163.03,2.04,4.74,163.43,.65,2.55),
+  pose(163.07,2.22,4.75,163.41,1.18,2.55)
+ ],8.4,()=>{
+  woodenBox.position.copy(tfStageBoxCarry);tfStageHold();
+  showDialog([
+   {who:'Protagonist',text:'Wait... there is a box under my bed.'},
+   {who:'Protagonist',text:'How did this get here?'}
+  ],openHomeBox);
+ },f=>{
+  const reach=soft((f-.17)/.24),grab=soft((f-.37)/.085),
+        pull=soft((f-.45)/.22),lift=soft((f-.70)/.20);
+  tfStageHumanPose(f);
+  woodenBox.position.copy(tfStageBoxStart).lerp(tfStageBoxPull,pull);
+  // Flat on the carpet until it has completely cleared the bed frame.
+  woodenBox.position.x+=(tfStageBoxCarry.x-tfStageBoxPull.x)*lift;
+  woodenBox.position.y=tfStageBoxStart.y+(tfStageBoxCarry.y-tfStageBoxStart.y)*lift;
+  tfStageReachBox(woodenBox.position,Math.max(0,Math.min(1,reach)));
+  tfStageUnderbedPOV(f);
+  if(grab>.5&&!gripped){gripped=true;if(typeof ch1Wood==='function')ch1Wood()}
+  if(pull>.08&&!scraped){scraped=true;if(typeof ch1Wood==='function')ch1Wood()}
+  if(lift>.1&&!lifted){lifted=true;if(typeof ch1Wood==='function')ch1Wood()}
+ });
+};
+homeBoxTarget.fn=discoverHomeBox;
+openHomeBox=function(){
+ tfStageHold();woodenBox.position.copy(tfStageBoxCarry);
+ lidPivot.rotation.x=0;bedroomWatch.visible=false;
+ tfStageRightHand.visible=false;tfStageLeftHand.visible=false;
+ tfCh1BoxFill.visible=true;let clicked=false,ticked=false;
+ film([
+  pose(163.72,2.13,3.96,163.23,1.23,2.55),
+  pose(163.77,2.10,3.83,163.28,1.37,2.55)
+ ],2.4,()=>{
+  // Hard cut to the character's over-the-box view.
+  // Hide the third-person body only during this insert: prevents shoulder occlusion.
+  hero.visible=false;tfStagePOV=true;
+  film([
+   pose(163.84,2.40,3.56,163.04,1.36,2.55),
+   pose(163.78,2.35,3.40,163.05,1.41,2.55)
+  ],4.4,()=>{
+   lidPivot.rotation.x=-1.22;bedroomWatch.visible=true;
+   tfStagePovHands(1);
+   showDialog([
+    {who:'Narrator',text:'The wooden lid opens. Inside the faded velvet is a cracked pocket watch.'},
+    {who:'Protagonist',text:'What? A pocket watch?'}
+   ],()=>{
+    tfStageRightHand.visible=false;tfStageLeftHand.visible=false;tfStagePOV=false;
+    hero.visible=true;tfStageHold();
+    state='homePickup';document.body.classList.remove('cinematic');
+    bedroomAction('Take the pocket watch · E or click',takeHomeWatch);
+    updateObj('Take the broken watch from the box.');
+   });
+  },f=>{
+   hero.visible=false;
+   const opened=soft((f-.10)/.49);
+   lidPivot.rotation.x=-1.22*opened;
+   bedroomWatch.visible=f>.31;
+   tfStagePovHands(f);
+   if(f>.19&&!clicked){clicked=true;if(typeof ch1Wood==='function')ch1Wood()}
+   if(f>.46&&!ticked){ticked=true;if(typeof ch1Tick==='function')ch1Tick()}
+  });
+ },f=>{
+  tfStageHold();
+  // The wide view never passes through the character's back.
+ });
+};
+const tfStageOldTake=takeHomeWatch;
+takeHomeWatch=function(...args){
+ tfStageRightHand.visible=false;tfStageLeftHand.visible=false;tfStagePOV=false;
+ hero.visible=true;tfCh1BoxFill.visible=false;
+ return tfStageOldTake(...args);
+};
+console.info('TIME FRACTURE visual QA: newly staged pickup and clear watch insert loaded');
+
+
+// QA revised blocking: first-person under-bed insert before third-person lift.
+// A foreground arm now extends all the way to each gripping hand, rather than
+// leaving the wrist floating above the box in the floor-level camera.
+const tfStageSleeveMaterial=new THREE.MeshStandardMaterial({color:0x293d49,roughness:.95,metalness:0});
+const tfStageUnderSleeves=[new THREE.Mesh(new THREE.CylinderGeometry(.065,.075,1,12),tfStageSleeveMaterial),new THREE.Mesh(new THREE.CylinderGeometry(.065,.075,1,12),tfStageSleeveMaterial)];
+for(const sleeve of tfStageUnderSleeves){photoRoom.add(sleeve);sleeve.visible=false;sleeve.castShadow=true}
+function tfStageConnectSleeve(sleeve,wrist,origin){
+ const vec=wrist.clone().sub(origin),length=vec.length();
+ sleeve.position.copy(origin).addScaledVector(vec,.5);
+ sleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),vec.normalize());
+ sleeve.scale.set(1,length,1);
+ sleeve.visible=true;
+}
+function tfStageUnderbedPOV(f){
+ const under=f<.80,reach=soft((f-.20)/.18);
+ hero.visible=!under;tfStageRightHand.visible=under&&f>.17;
+ tfStageLeftHand.visible=under&&f>.17;
+ tfStageUnderSleeves.forEach(s=>s.visible=under&&f>.17);
+ if(!under||f<=.17)return;
+ const box=woodenBox.position;
+ const frontX=box.x-.35-.32*(1-reach);
+ const left=new THREE.Vector3(frontX,box.y+.32,box.z+.24);
+ const right=new THREE.Vector3(frontX,box.y+.32,box.z-.24);
+ tfStageLeftHand.position.copy(left);tfStageLeftHand.rotation.set(-.24,.15,-.15);
+ tfStageRightHand.position.copy(right);tfStageRightHand.rotation.set(-.24,-.15,.15);
+ tfStageConnectSleeve(tfStageUnderSleeves[0],left,new THREE.Vector3(box.x-1.02,.52,box.z+.63));
+ tfStageConnectSleeve(tfStageUnderSleeves[1],right,new THREE.Vector3(box.x-1.02,.49,box.z-.63));
+}
+const tfStageCameraOriginal=updateCamera;
+updateCamera=function(dt){
+ const active=cinema;
+ const output=tfStageCameraOriginal(dt);
+ if(active&&active.duration===8.4&&active.shots?.length===4){
+  const f=Math.min(1,active.elapsed/active.duration);
+  if(f<.80){
+   camera.position.set(164.02,.39,3.65);
+   const p=woodenBox.position;
+   camera.lookAt(160+p.x-.02,p.y+.21,p.z);
+  }else{
+   camera.position.set(163.05,2.23,4.72);
+   camera.lookAt(163.42,1.07,2.55);
+  }
+  camera.updateMatrixWorld(true);
+ }
+ return output;
+};
+console.info('TIME FRACTURE QA: first-person physical under-bed grab insert and hard cut enabled');
