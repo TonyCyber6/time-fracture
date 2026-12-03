@@ -68,7 +68,7 @@ jobs:
               console.log('GAME READY',JSON.stringify(await page.evaluate('__qa.start()')));
               console.log('PICKUP START',JSON.stringify(await page.evaluate('__qa.pickup()')));
               async function frame(group,i,f){
-                const info=await page.evaluate(f=>'__qa.set('+f+')',f);
+                const info=await page.evaluate(f=>window.__qa.set(f),f);
                 await page.waitForTimeout(210);
                 await page.screenshot({path:'qa-frames/'+group+'_'+String(i).padStart(2,'0')+'.png',timeout:30000});
                 console.log(group,i,f,JSON.stringify(info));
