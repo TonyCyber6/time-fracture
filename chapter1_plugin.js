@@ -364,3 +364,136 @@ takeHomeWatch=function(...args){
  return result;
 };
 console.info('TIME FRACTURE: corrected crouch, reach, pull and box lift');
+
+
+// TIME FRACTURE · Chapter 1 · anatomically staged box retrieval and watch reveal.
+// Fixes the crouch by moving the ENTIRE actor root, never pushing the torso down into hips.
+const tfCh1BoxCarry = new THREE.Vector3(2.94,1.04,2.54);
+const tfCh1ActorHome = new THREE.Vector3(162.10,0,2.54);
+const tfCh1BoxFill = new THREE.PointLight(0xffd6a5,1.65,3.5,2);
+tfCh1BoxFill.position.set(2.88,2.38,3.04);
+photoRoom.add(tfCh1BoxFill);tfCh1BoxFill.visible=false;
+// Lay the watch FACE UP in the velvet: its original disk was inexplicably vertical.
+bedroomWatch.rotation.x = -Math.PI/2;
+bedroomWatch.position.set(0,.45,0);
+bedroomWatch.scale.setScalar(1.06);
+
+function tfCh1CarryPose(){
+ resetActing(hero);
+ hero.visible=true;hero.position.copy(tfCh1ActorHome);
+ hero.rotation.set(0,Math.PI/2,0);
+ hero.userData.spine.position.y=1.13;
+ hero.userData.spine.rotation.x=.09;
+ const bx=160+woodenBox.position.x;
+ aimHand(hero,-1,new THREE.Vector3(bx-.16,woodenBox.position.y+.25,2.76));
+ aimHand(hero, 1,new THREE.Vector3(bx-.16,woodenBox.position.y+.25,2.30));
+}
+
+// The previous pickup lowered spine.position.y while folding the hips, putting
+// the torso into the thighs. Fold at the hip and knee, lower the CHARACTER root
+// only 13 cm, and keep the upper-body pivot attached above the pelvis.
+discoverHomeBox=function(){
+ if(homePhase!=='opening'||boxFound)return;
+ boxFound=true;homeStatus();
+ if(typeof ch1HidePanel==='function')ch1HidePanel();
+ hero.visible=true;hero.scale.setScalar(.92);
+ hero.position.copy(tfCh1ActorHome);hero.rotation.set(0,Math.PI/2,0);
+ resetActing(hero);
+ woodenBox.scale.setScalar(.72);woodenBox.rotation.set(0,0,0);
+ woodenBox.position.copy(openingBoxPos);woodenBox.visible=true;
+ lidPivot.rotation.x=0;bedroomWatch.visible=false;
+ tfCh1BoxFill.visible=true;
+ chapterCard('SOMETHING UNDER THE BED',2600);
+ let pullSound=false,liftSound=false;
+ film([
+  pose(160.49,2.18,4.53,162.55,.87,2.54),
+  pose(160.65,1.78,4.22,162.99,.56,2.54),
+  pose(160.79,1.67,4.05,162.92,.65,2.54),
+  pose(160.61,2.03,4.27,162.73,1.21,2.54)
+ ],8.5,()=>{
+  woodenBox.position.copy(tfCh1BoxCarry);
+  tfCh1CarryPose();
+  showDialog([
+   {who:'Protagonist',text:'Huh? There is something underneath my bed.'},
+   {who:'Protagonist',text:'A wooden box? How did this get here?'}
+  ],openHomeBox);
+ },f=>{
+  const down=soft((f-.09)/.24),up=soft((f-.76)/.19),crouch=down*(1-up);
+  const reveal=soft((f-.30)/.22),pull=soft((f-.53)/.16),lift=soft((f-.72)/.15);
+  // Pelvis, spine and legs remain connected throughout the kneel.
+  blendPose(hero,'stand','crouch',crouch*.82);
+  hero.position.set(162.10+.26*crouch,-.13*crouch,2.54);
+  hero.rotation.y=Math.PI/2;
+  hero.userData.spine.position.y=1.13;
+  hero.userData.spine.rotation.x=.07+.29*crouch;
+  hero.userData.head.rotation.x=-.08*crouch;
+  // Slide from underneath the bed, then lift once it has cleared the rail.
+  woodenBox.position.set(
+   openingBoxPos.x+(3.48-openingBoxPos.x)*reveal+(tfCh1BoxCarry.x-3.48)*pull,
+   openingBoxPos.y+(tfCh1BoxCarry.y-openingBoxPos.y)*lift,
+   openingBoxPos.z+(tfCh1BoxCarry.z-openingBoxPos.z)*pull
+  );
+  const gripX=162.99+(160+woodenBox.position.x-.12-162.99)*pull;
+  const gripY=.74+(woodenBox.position.y+.25-.74)*lift;
+  const armReach=soft((f-.17)/.19);
+  const handX=162.68+(gripX-162.68)*armReach;
+  const handY=1.18+(gripY-1.18)*armReach;
+  aimHand(hero,-1,new THREE.Vector3(handX,handY,2.77));
+  aimHand(hero, 1,new THREE.Vector3(handX,handY,2.31));
+  if(f>.54&&!pullSound){pullSound=true;if(typeof ch1Wood==='function')ch1Wood()}
+  if(f>.75&&!liftSound){liftSound=true;if(typeof ch1Wood==='function')ch1Wood()}
+ });
+};
+homeBoxTarget.fn=discoverHomeBox;
+
+// A readable two-shot reveal: hold the box in a medium shot, then CUT to a
+// high, front-facing INSERT looking down into the opening box. The actual 3D
+// lid opens only in the insert; the watch lies flat and is fully visible.
+openHomeBox=function(){
+ woodenBox.position.copy(tfCh1BoxCarry);woodenBox.visible=true;
+ lidPivot.rotation.x=0;bedroomWatch.visible=false;
+ tfCh1CarryPose();tfCh1BoxFill.visible=true;
+ let latchSound=false,tickSound=false;
+ film([
+  pose(160.78,2.08,4.40,162.68,1.22,2.54),
+  pose(161.18,2.02,4.00,162.79,1.34,2.54)
+ ],1.70,()=>{
+  // Distinct close-up so the viewer sees BOTH the opening and the watch.
+  film([
+   pose(162.88,2.27,3.43,162.90,1.33,2.54),
+   pose(162.89,2.16,3.31,162.90,1.37,2.54)
+  ],4.75,()=>{
+   lidPivot.rotation.x=-1.20;bedroomWatch.visible=true;
+   showDialog([
+    {who:'Narrator',text:'The old brass latch opens. Nestled in the velvet is a cracked pocket watch.'},
+    {who:'Protagonist',text:'A pocket watch? It looks broken.'}
+   ],()=>{
+    state='homePickup';document.body.classList.remove('cinematic');
+    bedroomAction('Take the pocket watch  ·  E or click',takeHomeWatch);
+    updateObj('Take the broken watch from the box.');
+   });
+  },f=>{
+   const open=soft((f-.13)/.49);
+   lidPivot.rotation.x=-1.20*open;
+   bedroomWatch.visible=f>.40;
+   tfCh1CarryPose();
+   // Support the base with the left hand; the right hand tips the lid upward.
+   const bx=160+woodenBox.position.x;
+   aimHand(hero,-1,new THREE.Vector3(bx-.12,1.27,2.77));
+   aimHand(hero, 1,new THREE.Vector3(bx-.08,1.33+.48*open,2.77-.26*open));
+   hero.userData.head.rotation.x=.06+.12*open;
+   if(f>.23&&!latchSound){latchSound=true;if(typeof ch1Wood==='function')ch1Wood()}
+   if(f>.57&&!tickSound){tickSound=true;if(typeof ch1Tick==='function')ch1Tick()}
+  });
+ },f=>{
+  tfCh1CarryPose();hero.userData.head.rotation.x=.10*soft(f);
+  const bx=160+woodenBox.position.x;
+  aimHand(hero,1,new THREE.Vector3(bx-.04,1.36+.10*soft(f),2.80));
+ });
+};
+const tfCh1PreviousTakeWatch=takeHomeWatch;
+takeHomeWatch=function(...args){
+ tfCh1BoxFill.visible=false;
+ return tfCh1PreviousTakeWatch(...args);
+};
+console.info('TIME FRACTURE: Chapter 1 anatomy and face-up pocket watch close-up enabled');
