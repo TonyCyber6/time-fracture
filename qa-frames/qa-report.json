@@ -259,19 +259,19 @@
         "duration": 8.4
       },
       "box": [
-        163.42376,
-        0.9255840000000002,
+        163.1908,
+        0.9345440000000002,
         2.55
       ],
       "leftHand": [
-        163.1167504256268,
-        1.281716213577848,
-        2.850660360601577
+        162.8960920841332,
+        1.2849526899961812,
+        2.8362167981162565
       ],
       "rightHand": [
-        163.11702556101798,
-        1.2813954879051606,
-        2.248618342483289
+        162.89620817394257,
+        1.2846257545928788,
+        2.2632689373079575
       ],
       "pelvis": [
         162.40944469847076,
@@ -329,8 +329,90 @@
       }
     },
     {
-      "group": "opening_wide",
+      "group": "pickup",
       "i": 4,
+      "f": 0.97,
+      "state": "film",
+      "homePhase": "opening",
+      "boxFound": true,
+      "cinema": {
+        "f": 0.97,
+        "shots": 4,
+        "duration": 8.4
+      },
+      "box": [
+        163.17,
+        1.04,
+        2.55
+      ],
+      "leftHand": [
+        162.8715401124636,
+        1.3930171572582553,
+        2.8423366831431425
+      ],
+      "rightHand": [
+        162.87170014179486,
+        1.3926617740887715,
+        2.2570741752486545
+      ],
+      "pelvis": [
+        162.4003129604227,
+        -0.005007366763196686,
+        2.54
+      ],
+      "torso": [
+        162.4003129604227,
+        1.0345926332368032,
+        2.54
+      ],
+      "watchVisible": false,
+      "lidAngle": 0,
+      "camera": [
+        163.05,
+        2.23,
+        4.72
+      ],
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Interact",
+        "skinnedMeshes": 13,
+        "jeansReady": true
+      }
+    },
+    {
+      "group": "opening_wide",
+      "i": 5,
       "f": 0.25,
       "state": "film",
       "homePhase": "opening",
@@ -346,14 +428,14 @@
         2.55
       ],
       "leftHand": [
-        163.11219225227066,
-        1.3929337903683934,
-        2.857064108665726
+        162.6139337693288,
+        1.263471890993747,
+        2.842810342751682
       ],
       "rightHand": [
-        163.1124740508281,
-        1.392641678699402,
-        2.2420729139266085
+        162.87125990446168,
+        1.391431847582339,
+        2.2565939341746954
       ],
       "pelvis": [
         162.4,
@@ -412,7 +494,7 @@
     },
     {
       "group": "opening_wide",
-      "i": 5,
+      "i": 6,
       "f": 0.94,
       "state": "film",
       "homePhase": "opening",
@@ -428,14 +510,14 @@
         2.55
       ],
       "leftHand": [
-        163.11219225227066,
-        1.3929337903683934,
-        2.857064108665726
+        162.6139337693288,
+        1.263471890993747,
+        2.842810342751682
       ],
       "rightHand": [
-        163.1124740508281,
-        1.392641678699402,
-        2.2420729139266085
+        162.87125990446168,
+        1.391431847582339,
+        2.2565939341746954
       ],
       "pelvis": [
         162.4,
@@ -494,7 +576,7 @@
     },
     {
       "group": "opening_close",
-      "i": 6,
+      "i": 7,
       "f": 0.18,
       "state": "film",
       "homePhase": "opening",
@@ -510,14 +592,14 @@
         2.55
       ],
       "leftHand": [
-        163.11219225227066,
-        1.3929337903683934,
-        2.857064108665726
+        162.6139337693288,
+        1.263471890993747,
+        2.842810342751682
       ],
       "rightHand": [
-        163.1124740508281,
-        1.392641678699402,
-        2.2420729139266085
+        162.87125990446168,
+        1.391431847582339,
+        2.2565939341746954
       ],
       "pelvis": [
         162.4,
@@ -576,7 +658,7 @@
     },
     {
       "group": "opening_close",
-      "i": 7,
+      "i": 8,
       "f": 0.45,
       "state": "film",
       "homePhase": "opening",
@@ -592,14 +674,14 @@
         2.55
       ],
       "leftHand": [
-        163.11219225227066,
-        1.3929337903683934,
-        2.857064108665726
+        162.6139337693288,
+        1.263471890993747,
+        2.842810342751682
       ],
       "rightHand": [
-        163.1124740508281,
-        1.392641678699402,
-        2.2420729139266085
+        162.87125990446168,
+        1.391431847582339,
+        2.2565939341746954
       ],
       "pelvis": [
         162.4,
@@ -658,7 +740,7 @@
     },
     {
       "group": "opening_close",
-      "i": 8,
+      "i": 9,
       "f": 0.72,
       "state": "film",
       "homePhase": "opening",
@@ -674,14 +756,14 @@
         2.55
       ],
       "leftHand": [
-        163.11219225227066,
-        1.3929337903683934,
-        2.857064108665726
+        162.6139337693288,
+        1.263471890993747,
+        2.842810342751682
       ],
       "rightHand": [
-        163.1124740508281,
-        1.392641678699402,
-        2.2420729139266085
+        162.87125990446168,
+        1.391431847582339,
+        2.2565939341746954
       ],
       "pelvis": [
         162.4,
@@ -740,7 +822,7 @@
     },
     {
       "group": "opening_close",
-      "i": 9,
+      "i": 10,
       "f": 0.93,
       "state": "film",
       "homePhase": "opening",
@@ -756,14 +838,14 @@
         2.55
       ],
       "leftHand": [
-        163.11219225227066,
-        1.3929337903683934,
-        2.857064108665726
+        162.6139337693288,
+        1.263471890993747,
+        2.842810342751682
       ],
       "rightHand": [
-        163.1124740508281,
-        1.392641678699402,
-        2.2420729139266085
+        162.87125990446168,
+        1.391431847582339,
+        2.2565939341746954
       ],
       "pelvis": [
         162.4,
@@ -821,5 +903,47 @@
       }
     }
   ],
-  "errors": []
+  "errors": [
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')",
+    "PAGE: TypeError: Cannot read properties of undefined (reading 'getWorldPosition')"
+  ]
 }
