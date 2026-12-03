@@ -1,4 +1,907 @@
 {
-  "frames": [],
+  "frames": [
+    {
+      "group": "pickup",
+      "i": 0,
+      "f": 0.12,
+      "state": "film",
+      "homePhase": "opening",
+      "boxFound": true,
+      "cinema": {
+        "f": 0.12,
+        "shots": 4,
+        "duration": 8.4
+      },
+      "box": [
+        164.04,
+        0.026,
+        2.55
+      ],
+      "leftHand": [
+        162.79383804340281,
+        0.8476838009596201,
+        2.978336999710726
+      ],
+      "rightHand": [
+        162.79383804340281,
+        0.84768380095962,
+        2.101663000289274
+      ],
+      "pelvis": [
+        162.81335296,
+        -0.053647360000000005,
+        2.54
+      ],
+      "torso": [
+        162.81335296,
+        0.9859526399999998,
+        2.54
+      ],
+      "watchVisible": false,
+      "lidAngle": 0,
+      "camera": [
+        164.02,
+        0.39,
+        3.65
+      ],
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 13,
+        "jeansReady": true
+      }
+    },
+    {
+      "group": "pickup",
+      "i": 1,
+      "f": 0.39,
+      "state": "film",
+      "homePhase": "opening",
+      "boxFound": true,
+      "cinema": {
+        "f": 0.39,
+        "shots": 4,
+        "duration": 8.4
+      },
+      "box": [
+        164.04,
+        0.026,
+        2.55
+      ],
+      "leftHand": [
+        163.56796357712346,
+        0.6383739600161464,
+        2.8831782317318946
+      ],
+      "rightHand": [
+        163.56740506865003,
+        0.6392336486146193,
+        2.21174984115377
+      ],
+      "pelvis": [
+        162.83,
+        -0.32,
+        2.54
+      ],
+      "torso": [
+        162.83,
+        0.7195999999999998,
+        2.54
+      ],
+      "watchVisible": false,
+      "lidAngle": 0,
+      "camera": [
+        164.02,
+        0.39,
+        3.65
+      ],
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 13,
+        "jeansReady": true
+      }
+    },
+    {
+      "group": "pickup",
+      "i": 2,
+      "f": 0.58,
+      "state": "film",
+      "homePhase": "opening",
+      "boxFound": true,
+      "cinema": {
+        "f": 0.58,
+        "shots": 4,
+        "duration": 8.4
+      },
+      "box": [
+        163.61464312546957,
+        0.026,
+        2.55
+      ],
+      "leftHand": [
+        163.203990620134,
+        0.6028523747683757,
+        2.874152513741759
+      ],
+      "rightHand": [
+        163.20340497470292,
+        0.6039234651044527,
+        2.221605621206378
+      ],
+      "pelvis": [
+        162.534302621846,
+        -0.32,
+        2.54
+      ],
+      "torso": [
+        162.534302621846,
+        0.7195999999999998,
+        2.54
+      ],
+      "watchVisible": false,
+      "lidAngle": 0,
+      "camera": [
+        164.02,
+        0.39,
+        3.65
+      ],
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 13,
+        "jeansReady": true
+      }
+    },
+    {
+      "group": "pickup",
+      "i": 3,
+      "f": 0.86,
+      "state": "film",
+      "homePhase": "opening",
+      "boxFound": true,
+      "cinema": {
+        "f": 0.86,
+        "shots": 4,
+        "duration": 8.4
+      },
+      "box": [
+        163.1908,
+        0.9345440000000002,
+        2.55
+      ],
+      "leftHand": [
+        162.8960920841332,
+        1.2849526899961812,
+        2.8362167981162565
+      ],
+      "rightHand": [
+        162.89620817394257,
+        1.2846257545928788,
+        2.2632689373079575
+      ],
+      "pelvis": [
+        162.40944469847076,
+        -0.15111517553218515,
+        2.54
+      ],
+      "torso": [
+        162.40944469847076,
+        0.8884848244678147,
+        2.54
+      ],
+      "watchVisible": false,
+      "lidAngle": 0,
+      "camera": [
+        163.05,
+        2.23,
+        4.72
+      ],
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Interact",
+        "skinnedMeshes": 13,
+        "jeansReady": true
+      }
+    },
+    {
+      "group": "pickup",
+      "i": 4,
+      "f": 0.97,
+      "state": "film",
+      "homePhase": "opening",
+      "boxFound": true,
+      "cinema": {
+        "f": 0.97,
+        "shots": 4,
+        "duration": 8.4
+      },
+      "box": [
+        163.17,
+        1.04,
+        2.55
+      ],
+      "leftHand": [
+        162.8715401124636,
+        1.3930171572582553,
+        2.8423366831431425
+      ],
+      "rightHand": [
+        162.87170014179486,
+        1.3926617740887715,
+        2.2570741752486545
+      ],
+      "pelvis": [
+        162.4003129604227,
+        -0.005007366763196686,
+        2.54
+      ],
+      "torso": [
+        162.4003129604227,
+        1.0345926332368032,
+        2.54
+      ],
+      "watchVisible": false,
+      "lidAngle": 0,
+      "camera": [
+        163.05,
+        2.23,
+        4.72
+      ],
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Interact",
+        "skinnedMeshes": 13,
+        "jeansReady": true
+      }
+    },
+    {
+      "group": "opening_wide",
+      "i": 5,
+      "f": 0.25,
+      "state": "film",
+      "homePhase": "opening",
+      "boxFound": true,
+      "cinema": {
+        "f": 0.25,
+        "shots": 2,
+        "duration": 2
+      },
+      "box": [
+        163.5,
+        1,
+        2.55
+      ],
+      "leftHand": [
+        162.87120416093626,
+        1.3933035390432726,
+        2.842810342751682
+      ],
+      "rightHand": [
+        162.87136607394567,
+        1.392946076399098,
+        2.2565939341746954
+      ],
+      "pelvis": [
+        162.4,
+        0,
+        2.54
+      ],
+      "torso": [
+        162.4,
+        1.0395999999999999,
+        2.54
+      ],
+      "watchVisible": false,
+      "lidAngle": 0,
+      "camera": [
+        163.08984191894533,
+        2.0501580810546876,
+        3.82637939453125
+      ],
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 13,
+        "jeansReady": true
+      }
+    },
+    {
+      "group": "opening_wide",
+      "i": 6,
+      "f": 0.94,
+      "state": "film",
+      "homePhase": "opening",
+      "boxFound": true,
+      "cinema": {
+        "f": 0.94,
+        "shots": 2,
+        "duration": 2
+      },
+      "box": [
+        163.5,
+        1,
+        2.55
+      ],
+      "leftHand": [
+        162.87120416093626,
+        1.3933035390432726,
+        2.842810342751682
+      ],
+      "rightHand": [
+        162.87136607394567,
+        1.392946076399098,
+        2.2565939341746954
+      ],
+      "pelvis": [
+        162.4,
+        0,
+        2.54
+      ],
+      "torso": [
+        162.4,
+        1.0395999999999999,
+        2.54
+      ],
+      "watchVisible": false,
+      "lidAngle": 0,
+      "camera": [
+        163.22995196141295,
+        1.910048038587033,
+        3.4901152926088796
+      ],
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 13,
+        "jeansReady": true
+      }
+    },
+    {
+      "group": "opening_close",
+      "i": 7,
+      "f": 0.18,
+      "state": "film",
+      "homePhase": "opening",
+      "boxFound": true,
+      "cinema": {
+        "f": 0.18,
+        "shots": 2,
+        "duration": 5
+      },
+      "box": [
+        163.5,
+        1,
+        2.55
+      ],
+      "leftHand": [
+        162.87120416093626,
+        1.3933035390432726,
+        2.842810342751682
+      ],
+      "rightHand": [
+        162.87136607394567,
+        1.392946076399098,
+        2.2565939341746954
+      ],
+      "pelvis": [
+        162.4,
+        0,
+        2.54
+      ],
+      "torso": [
+        162.4,
+        1.0395999999999999,
+        2.54
+      ],
+      "watchVisible": false,
+      "lidAngle": 0,
+      "camera": [
+        163.26082790357836,
+        1.8391720964216378,
+        3.3487581446324564
+      ],
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 13,
+        "jeansReady": true
+      }
+    },
+    {
+      "group": "opening_close",
+      "i": 8,
+      "f": 0.45,
+      "state": "film",
+      "homePhase": "opening",
+      "boxFound": true,
+      "cinema": {
+        "f": 0.45,
+        "shots": 2,
+        "duration": 5
+      },
+      "box": [
+        163.5,
+        1,
+        2.55
+      ],
+      "leftHand": [
+        162.87120416093626,
+        1.3933035390432726,
+        2.842810342751682
+      ],
+      "rightHand": [
+        162.87136607394567,
+        1.392946076399098,
+        2.2565939341746954
+      ],
+      "pelvis": [
+        162.4,
+        0,
+        2.54
+      ],
+      "torso": [
+        162.4,
+        1.0395999999999999,
+        2.54
+      ],
+      "watchVisible": true,
+      "lidAngle": -0.6924431811035507,
+      "camera": [
+        163.27554841362374,
+        1.82445158637625,
+        3.326677379564375
+      ],
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 13,
+        "jeansReady": true
+      }
+    },
+    {
+      "group": "opening_close",
+      "i": 9,
+      "f": 0.72,
+      "state": "film",
+      "homePhase": "opening",
+      "boxFound": true,
+      "cinema": {
+        "f": 0.72,
+        "shots": 2,
+        "duration": 5
+      },
+      "box": [
+        163.5,
+        1,
+        2.55
+      ],
+      "leftHand": [
+        162.87120416093626,
+        1.3933035390432726,
+        2.842810342751682
+      ],
+      "rightHand": [
+        162.87136607394567,
+        1.392946076399098,
+        2.2565939341746954
+      ],
+      "pelvis": [
+        162.4,
+        0,
+        2.54
+      ],
+      "torso": [
+        162.4,
+        1.0395999999999999,
+        2.54
+      ],
+      "watchVisible": true,
+      "lidAngle": -1.18,
+      "camera": [
+        163.29616872615472,
+        1.803831273845288,
+        3.2957469107679316
+      ],
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 13,
+        "jeansReady": true
+      }
+    },
+    {
+      "group": "opening_close",
+      "i": 10,
+      "f": 0.93,
+      "state": "film",
+      "homePhase": "opening",
+      "boxFound": true,
+      "cinema": {
+        "f": 0.93,
+        "shots": 2,
+        "duration": 5
+      },
+      "box": [
+        163.5,
+        1,
+        2.55
+      ],
+      "leftHand": [
+        162.87120416093626,
+        1.3933035390432726,
+        2.842810342751682
+      ],
+      "rightHand": [
+        162.87136607394567,
+        1.392946076399098,
+        2.2565939341746954
+      ],
+      "pelvis": [
+        162.4,
+        0,
+        2.54
+      ],
+      "torso": [
+        162.4,
+        1.0395999999999999,
+        2.54
+      ],
+      "watchVisible": true,
+      "lidAngle": -1.18,
+      "camera": [
+        163.29997665311572,
+        1.8000233468843012,
+        3.2900350203264517
+      ],
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 13,
+        "jeansReady": true
+      }
+    }
+  ],
   "errors": []
 }
