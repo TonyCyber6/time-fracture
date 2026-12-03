@@ -906,7 +906,7 @@ function tfMacroArm(f){
  const pos=lidPivot.localToWorld(new THREE.Vector3(.25,.08,.82));
  photoRoom.worldToLocal(pos);
  const wrist=pos.add(new THREE.Vector3(.02,.045+.03*raise,.03+.34*retreat));
- const elbow=new THREE.Vector3(wrist.x+.16,wrist.y+.72,wrist.z-.68);
+ const elbow=new THREE.Vector3(wrist.x+.18,wrist.y+.86,wrist.z+.17);
  tfMacroHand.position.copy(wrist);tfMacroHand.rotation.set(-.22-.3*raise,0,-.35);
  tfMacroHand.visible=f>.09&&f<.63;
  const d=wrist.clone().sub(elbow);
