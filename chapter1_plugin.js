@@ -154,3 +154,110 @@ travelToCave=function(...args){
  const result=ch1OriginalTravel(...args);setTimeout(()=>ch1WarpTo(0),730);return result;
 };
 console.info('TIME FRACTURE Chapter 1 overhaul installed: added interactive clues, sounds, character motion and watch distortion');
+
+
+// TIME FRACTURE: centered FPS dot, pointer-lock mouse-look and simplified bedding.
+// Hide only the imported decorative throw/colored sheet/pillow. Keep one grey duvet.
+const tfBeddingToRemove=/^(?:deep magenta foot throw|exposed golden hem|yellow bedsheet|red headrest pillow)(?:-|$)/i;
+let tfBedRemoved=0;
+photoRoom.traverse(o=>{
+ if(o.isMesh&&tfBeddingToRemove.test(o.name||'')){o.visible=false;tfBedRemoved++;}
+});
+// Matching fallback primitives (frame 0, legs 1–4, mattress 5, duvet 6,
+// decorative magenta 7, yellow 8, white pillows 9–10, red pillow 11).
+for(const n of [7,8,11])if(homeBed.children[n])homeBed.children[n].visible=false;
+ch1Descriptions.bed[1]='The bed has one familiar grey blanket and two pillows. A faint scraping sound comes from underneath.';
+
+const tfFpsCanvas=renderer.domElement;
+const tfFpsStates=new Set(['explore','bedroomExplore','medievalExplore','warExplore','futureExplore','homeExplore']);
+const tfFpsDot=document.createElement('div');tfFpsDot.id='tfFpsDot';
+tfFpsDot.setAttribute('aria-hidden','true');document.body.appendChild(tfFpsDot);
+const tfFpsStyle=document.createElement('style');
+tfFpsStyle.textContent=[
+ '#tfFpsDot{position:fixed;left:50%;top:50%;z-index:11;width:5px;height:5px;border-radius:50%;',
+ 'background:#f4fdff;border:1px solid #fff;box-shadow:0 0 0 2px #08111bc9,0 0 7px #d4f9ff6b;',
+ 'transform:translate(-50%,-50%);opacity:0;pointer-events:none;transition:opacity .13s}',
+ 'body.tfFpsExplore #tfFpsDot{opacity:1}',
+ 'body.cinematic #tfFpsDot{opacity:0!important}',
+ '@media(pointer:coarse){#tfFpsDot{display:none!important}}'
+].join('');
+document.head.appendChild(tfFpsStyle);
+const tfFpsExploring=()=>tfFpsStates.has(state);
+const tfFpsLocked=()=>document.pointerLockElement===tfFpsCanvas;
+const tfFpsDesktop=window.matchMedia('(pointer:fine)').matches;
+const tfFpsVisibleObject=o=>{
+ for(let p=o;p;p=p.parent)if(p.visible===false)return false;
+ return true;
+};
+function tfFpsInteract(){
+ if(!tfFpsExploring())return;
+ // A left click hits the visible object directly under the center dot.
+ ray.setFromCamera(new THREE.Vector2(0,0),camera);
+ const hits=ray.intersectObjects(clickable.filter(tfFpsVisibleObject),false);
+ for(const hit of hits){
+  if(hit.distance>4.5)break;
+  const action=hit.object.userData.action;
+  if(action){clickAction(action);return;}
+ }
+ // Fallback for interactive objects represented by proximity markers.
+ const direction=new THREE.Vector3();camera.getWorldDirection(direction);
+ let best=null,bestScore=.86;
+ for(const target of activeTargets()){
+  if(player.distanceTo(target.pos)>target.range)continue;
+  const toward=new THREE.Vector3(target.pos.x,camera.position.y,target.pos.z).sub(camera.position);
+  if(toward.lengthSq()<.001)continue;
+  const score=toward.normalize().dot(direction);
+  if(score>bestScore){bestScore=score;best=target;}
+ }
+ if(best)best.fn();
+}
+// Capture mouse clicks before the old drag-to-look controls. Touch stays unchanged.
+tfFpsCanvas.addEventListener('pointerdown',event=>{
+ if(!tfFpsDesktop||event.pointerType!=='mouse'||!tfFpsExploring()||event.button!==0)return;
+ event.preventDefault();event.stopImmediatePropagation();drag=false;
+ if(tfFpsLocked())tfFpsInteract();
+ else if(tfFpsCanvas.requestPointerLock){
+  try{
+   const result=tfFpsCanvas.requestPointerLock();
+   if(result&&typeof result.catch==='function')result.catch(err=>{
+    console.warn('Pointer lock blocked:',err);
+    toast('Click the game to enable mouse-look.');
+   });
+  }catch(err){console.warn('Pointer lock unavailable:',err);}
+ }
+},true);
+tfFpsCanvas.addEventListener('pointermove',event=>{
+ if(tfFpsLocked()&&event.pointerType==='mouse'){
+  drag=false;event.stopImmediatePropagation();
+ }
+},true);
+document.addEventListener('mousemove',event=>{
+ if(!tfFpsLocked()||!tfFpsExploring())return;
+ const dx=Math.max(-150,Math.min(150,event.movementX||0));
+ const dy=Math.max(-150,Math.min(150,event.movementY||0));
+ yaw-=dx*.0025;
+ pitch=Math.max(-1.38,Math.min(1.38,pitch-dy*.0025));
+ // Existing game loop updates the first-person camera every frame.
+},true);
+document.addEventListener('pointerlockchange',()=>{
+ drag=false;document.body.classList.toggle('tfFpsLocked',tfFpsLocked());
+});
+document.addEventListener('pointerlockerror',()=>toast('Mouse capture was blocked. Click the game again.'));
+function tfFpsRefreshUI(){
+ const playing=tfFpsExploring()&&$('overlay').classList.contains('hidden')&&
+   !document.body.classList.contains('cinematic');
+ document.body.classList.toggle('tfFpsExplore',playing&&tfFpsDesktop);
+ // Release the cursor for dialogs, puzzles, or menus. Cinematics alone keep lock.
+ if(tfFpsLocked()&&(state==='dialog'||state==='paused'||state==='puzzle'||
+   state==='medievalPuzzle'||state==='warPuzzle'||state==='futurePuzzle'||
+   !$('overlay').classList.contains('hidden')))document.exitPointerLock();
+ const guidance=$('controls');
+ if(guidance&&guidance.textContent.includes('Drag mouse'))
+  guidance.innerHTML='WASD / arrows — move · Mouse — look around · E / left click — interact · Esc — free cursor<br>Click game to capture mouse · R — level camera';
+ const hint=$('hint');
+ if(playing&&hint&&hint.textContent.includes('Drag to look'))
+  hint.textContent=hint.textContent.replace(/Drag to look/g,'move mouse to look (click game first)');
+}
+tfFpsRefreshUI();
+setInterval(tfFpsRefreshUI,160);
+console.info('TIME FRACTURE: FPS controls active, extra bedding hidden:',tfBedRemoved);
