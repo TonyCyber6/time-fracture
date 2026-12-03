@@ -977,3 +977,140 @@ latch.scale.set(.70,.65,.85);
 watchHand.geometry.dispose();
 watchHand.geometry=new THREE.BoxGeometry(.009,.14,.01);
 console.info('TIME FRACTURE: lid trim follows hinge; pocket-watch hand refined');
+
+
+// TIME FRACTURE — QUATERNIUS CC0 SKELETAL PROTAGONIST.
+// The old THREE primitive-based hero remains an invisible logic rig for historic
+// cinematic timing, while real skin-weighted meshes and clips provide the visuals.
+const tfImportedHero={
+ ready:false, loading:true, failed:false, visual:null, model:null, mixer:null,
+ actions:{}, current:null, bones:{}, bounds:null, unitsPerMeter:1, materialCount:0
+};
+window.TIME_FRACTURE_CHARACTER=()=>({
+ ready:tfImportedHero.ready,loading:tfImportedHero.loading,failed:tfImportedHero.failed,
+ model:'Quaternius Casual Hoodie (CC0)',height:tfImportedHero.bounds?.height||null,
+ animations:Object.keys(tfImportedHero.actions),current:tfImportedHero.current,
+ skinnedMeshes:tfImportedHero.model?tfImportedHero.model.getObjectsByProperty('isSkinnedMesh',true).length:0
+});
+function tfBeginHeroLoad(){
+ const launch=()=>{
+  if(typeof TFGLTF==='undefined'||!TFGLTF.GLTFLoader){
+   tfImportedHero.loading=false;tfImportedHero.failed=true;
+   console.warn('TIME FRACTURE: skeletal model loader unavailable');return;
+  }
+  const loader=new TFGLTF.GLTFLoader();
+  const onLoad=gltf=>{
+   const model=gltf.scene;
+   model.name='TIME_FRACTURE_Rigged_Casual_Hoodie';
+   const bounds=new THREE.Box3().setFromObject(model);
+   const dimensions=bounds.getSize(new THREE.Vector3());
+   const naturalH=Math.max(.1,dimensions.y);
+   const scale=2.47/naturalH;
+   model.scale.multiplyScalar(scale);
+   model.position.set(-bounds.min.x*scale-(dimensions.x*scale)*.5,-bounds.min.y*scale,
+     -bounds.min.z*scale-(dimensions.z*scale)*.5);
+   // Quaternius faces the model's -Z. The old rig's forward is +Z.
+   model.rotation.y=Math.PI;
+   model.traverse(o=>{
+    if(!o.isMesh)return;
+    o.frustumCulled=false;o.castShadow=true;o.receiveShadow=false;
+    if(Array.isArray(o.material)) o.material=o.material.map(m=>m.clone());
+    else o.material=o.material.clone();
+    const ms=Array.isArray(o.material)?o.material:[o.material];
+    for(const mat of ms){
+     tfImportedHero.materialCount++;
+     const n=(mat.name||'').toLowerCase();
+     const desired=n==='purple'?0x334853:
+       n==='lightblue'?0x4c667d:
+       n==='skin'?0xc69b7c:
+       n==='hair'?0x241b19:
+       n==='eyebrows'?0x342924:
+       n==='white'?0xdce0dc:null;
+     if(desired!==null)mat.color.setHex(desired);
+     mat.roughness=n==='skin'?.76:n==='hair'?.93:.90;
+     mat.metalness=0;
+    }
+   });
+   // Hide the procedural torso, floating hands, elbow and knee shapes while
+   // preserving their joint groups for original film script compatibility.
+   const oldMeshes=[];
+   hero.traverse(o=>{if(o.isMesh)oldMeshes.push(o)});
+   oldMeshes.forEach(o=>o.visible=false);
+   hero.add(model);
+   const mixer=new THREE.AnimationMixer(model);
+   const actions={};
+   for(const clip of gltf.animations){
+    const action=mixer.clipAction(clip);
+    action.enabled=true;action.setEffectiveWeight(1);
+    if(['Interact','Wave'].includes(clip.name)){
+      action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;
+    }
+    actions[clip.name]=action;
+   }
+   tfImportedHero.model=model;
+   tfImportedHero.visual=model;
+   tfImportedHero.mixer=mixer;
+   tfImportedHero.actions=actions;
+   tfImportedHero.bones={};
+   model.traverse(o=>{if(o.isBone)tfImportedHero.bones[o.name]=o});
+   tfImportedHero.bounds={height:dimensions.y*scale,width:dimensions.x*scale,depth:dimensions.z*scale};
+   tfImportedHero.ready=true;tfImportedHero.loading=false;
+   tfHeroPlayAction('Idle',.0);
+   document.body.dataset.tfRiggedHero='loaded';
+   console.info('TIME FRACTURE: genuine skinned hoodie protagonist ready',JSON.stringify(tfImportedHero.bounds),
+     gltf.animations.map(x=>x.name).join(','));
+  };
+  const onError=e=>{
+   tfImportedHero.failed=true;tfImportedHero.loading=false;
+   console.warn('TIME FRACTURE: unable to load skeletal avatar',e);
+  };
+  if(window.__TF_HERO_GLB_B64){
+   try {
+    const bytes=atob(window.__TF_HERO_GLB_B64);
+    const array=new Uint8Array(bytes.length);
+    for(let i=0;i<bytes.length;i++)array[i]=bytes.charCodeAt(i);
+    loader.parse(array.buffer,'',onLoad,onError);
+   }catch(e){onError(e)}
+  }else{
+   loader.load('./assets/characters/casual_hoodie.glb',onLoad,undefined,onError);
+  }
+ };
+ if(typeof TFGLTF!=='undefined'&&TFGLTF.GLTFLoader){launch();return}
+ const element=document.createElement('script');
+ element.src='./assets/characters/gltf_loader.js';
+ element.async=true;element.onload=launch;
+ element.onerror=()=>{tfImportedHero.failed=true;tfImportedHero.loading=false;console.warn('TIME FRACTURE: hero loader failed to download')};
+ document.head.appendChild(element);
+}
+function tfHeroPlayAction(name,crossfade=.25){
+ if(!tfImportedHero.ready||!tfImportedHero.actions[name])return;
+ if(name===tfImportedHero.current)return;
+ const next=tfImportedHero.actions[name];
+ if(tfImportedHero.current&&tfImportedHero.actions[tfImportedHero.current]){
+  const prev=tfImportedHero.actions[tfImportedHero.current];
+  prev.fadeOut(crossfade||.02);
+ }
+ next.reset();next.setEffectiveTimeScale(1);next.setEffectiveWeight(1);
+ next.fadeIn(Math.max(.01,crossfade)).play();
+ tfImportedHero.current=name;
+}
+let tfHeroLastMode='';
+function tfHeroUpdate(dt){
+ if(!tfImportedHero.ready)return;
+ const f=cinema?Math.min(1,cinema.elapsed/Math.max(.01,cinema.duration)):0;
+ let next='Idle';
+ // Natural idle/walk on historical transitions, and rigged interaction
+ // during the final part of pulling the wooden box out.
+ if(cinema&&cinema.duration===8.4 && f>.78 && f<.99)next='Interact';
+ else if(cinema&&cinema.duration>3 && /cave|medieval|war|future/.test(
+    document.body.className)&&f>.24&&f<.68)next='Walk';
+ tfHeroPlayAction(next,.30);
+ tfImportedHero.mixer.update(Math.min(.060,Math.max(0,dt)));
+}
+const tfHeroOriginalUpdate=update;
+update=function(dt,t,cinematicDt=dt){
+ tfHeroUpdate(cinematicDt);
+ return tfHeroOriginalUpdate(dt,t,cinematicDt);
+};
+tfBeginHeroLoad();
+console.info('TIME FRACTURE: 3D rigged-model integration initialized');
