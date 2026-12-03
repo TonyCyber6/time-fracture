@@ -54,6 +54,9 @@ jobs:
             let html=base.replace(cdn,'<script>'+three+'</script>')
               .replace(marker,'finishUltraSetup();\n'+plugin+'\n'+hook+'\nlet last=performance.now()');
             fs.writeFileSync('qa-frames/test.html',html);
+            const playable=base.replace(cdn,'<script>'+three+'</script>')
+              .replace(marker,'finishUltraSetup();\n'+plugin+'\nlet last=performance.now()');
+            fs.writeFileSync('qa-frames/TIME_FRACTURE_PLAYABLE.html',playable);
             let browser;
             try{
               const binaries=['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/opt/google/chrome/chrome','/usr/bin/chromium'];
@@ -89,6 +92,13 @@ jobs:
             }
           })().catch(e=>{console.error('QA FAILED',e);process.exitCode=1});
           JS
+      - name: Package playable offline HTML with embedded Three.js
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: time-fracture-playable-ch1
+          path: qa-frames/TIME_FRACTURE_PLAYABLE.html
+          if-no-files-found: warn
       - name: Upload playable scene screenshots
         if: always()
         uses: actions/upload-artifact@v4
