@@ -699,6 +699,7 @@ discoverHomeBox=function(){
   woodenBox.position.x+=(tfStageBoxCarry.x-tfStageBoxPull.x)*lift;
   woodenBox.position.y=tfStageBoxStart.y+(tfStageBoxCarry.y-tfStageBoxStart.y)*lift;
   tfStageReachBox(woodenBox.position,Math.max(0,Math.min(1,reach)));
+  tfStageUnderbedPOV(f);
   if(grab>.5&&!gripped){gripped=true;if(typeof ch1Wood==='function')ch1Wood()}
   if(pull>.08&&!scraped){scraped=true;if(typeof ch1Wood==='function')ch1Wood()}
   if(lift>.1&&!lifted){lifted=true;if(typeof ch1Wood==='function')ch1Wood()}
@@ -754,3 +755,52 @@ takeHomeWatch=function(...args){
  return tfStageOldTake(...args);
 };
 console.info('TIME FRACTURE visual QA: newly staged pickup and clear watch insert loaded');
+
+
+// QA revised blocking: first-person under-bed insert before third-person lift.
+// A foreground arm now extends all the way to each gripping hand, rather than
+// leaving the wrist floating above the box in the floor-level camera.
+const tfStageSleeveMaterial=new THREE.MeshStandardMaterial({color:0x293d49,roughness:.95,metalness:0});
+const tfStageUnderSleeves=[new THREE.Mesh(new THREE.CylinderGeometry(.11,.13,1,12),tfStageSleeveMaterial),new THREE.Mesh(new THREE.CylinderGeometry(.11,.13,1,12),tfStageSleeveMaterial)];
+for(const sleeve of tfStageUnderSleeves){photoRoom.add(sleeve);sleeve.visible=false;sleeve.castShadow=true}
+function tfStageConnectSleeve(sleeve,wrist,origin){
+ const vec=wrist.clone().sub(origin),length=vec.length();
+ sleeve.position.copy(origin).addScaledVector(vec,.5);
+ sleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),vec.normalize());
+ sleeve.scale.set(1,length,1);
+ sleeve.visible=true;
+}
+function tfStageUnderbedPOV(f){
+ const under=f<.80,reach=soft((f-.20)/.18);
+ hero.visible=!under;tfStageRightHand.visible=under&&f>.17;
+ tfStageLeftHand.visible=under&&f>.17;
+ tfStageUnderSleeves.forEach(s=>s.visible=under&&f>.17);
+ if(!under||f<=.17)return;
+ const box=woodenBox.position;
+ const frontX=box.x-.35-.32*(1-reach);
+ const left=new THREE.Vector3(frontX,box.y+.32,box.z+.24);
+ const right=new THREE.Vector3(frontX,box.y+.32,box.z-.24);
+ tfStageLeftHand.position.copy(left);tfStageLeftHand.rotation.set(-.24,.15,-.15);
+ tfStageRightHand.position.copy(right);tfStageRightHand.rotation.set(-.24,-.15,.15);
+ tfStageConnectSleeve(tfStageUnderSleeves[0],left,new THREE.Vector3(box.x-1.02,.52,box.z+.63));
+ tfStageConnectSleeve(tfStageUnderSleeves[1],right,new THREE.Vector3(box.x-1.02,.49,box.z-.63));
+}
+const tfStageCameraOriginal=updateCamera;
+updateCamera=function(dt){
+ const active=cinema;
+ const output=tfStageCameraOriginal(dt);
+ if(active&&active.duration===8.4&&active.shots?.length===4){
+  const f=Math.min(1,active.elapsed/active.duration);
+  if(f<.80){
+   camera.position.set(163.56,.37,3.45);
+   const p=woodenBox.position;
+   camera.lookAt(160+p.x-.02,p.y+.21,p.z);
+  }else{
+   camera.position.set(163.05,2.23,4.72);
+   camera.lookAt(163.42,1.07,2.55);
+  }
+  camera.updateMatrixWorld(true);
+ }
+ return output;
+};
+console.info('TIME FRACTURE QA: first-person physical under-bed grab insert and hard cut enabled');
