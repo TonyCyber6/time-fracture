@@ -977,3 +977,280 @@ latch.scale.set(.70,.65,.85);
 watchHand.geometry.dispose();
 watchHand.geometry=new THREE.BoxGeometry(.009,.14,.01);
 console.info('TIME FRACTURE: lid trim follows hinge; pocket-watch hand refined');
+
+
+// TIME FRACTURE — QUATERNIUS CC0 SKELETAL PROTAGONIST.
+// The old THREE primitive-based hero remains an invisible logic rig for historic
+// cinematic timing, while real skin-weighted meshes and clips provide the visuals.
+const tfImportedHero={
+ ready:false, loading:true, failed:false, visual:null, model:null, mixer:null,
+ actions:{}, current:null, bones:{}, bounds:null, unitsPerMeter:1, materialCount:0
+};
+window.TIME_FRACTURE_CHARACTER=()=>({
+ ready:tfImportedHero.ready,loading:tfImportedHero.loading,failed:tfImportedHero.failed,
+ model:'Quaternius Casual Hoodie (CC0)',height:tfImportedHero.bounds?.height||null,
+ animations:Object.keys(tfImportedHero.actions),current:tfImportedHero.current,
+ skinnedMeshes:tfImportedHero.model?tfImportedHero.model.getObjectsByProperty('isSkinnedMesh',true).length:0,jeansReady:!!tfImportedHero.jeansReady
+});
+function tfBeginHeroLoad(){
+ const launch=()=>{
+  if(typeof TFGLTF==='undefined'||!TFGLTF.GLTFLoader){
+   tfImportedHero.loading=false;tfImportedHero.failed=true;
+   console.warn('TIME FRACTURE: skeletal model loader unavailable');return;
+  }
+  const loader=new TFGLTF.GLTFLoader();
+  const onLoad=gltf=>{
+   const model=gltf.scene;
+   model.name='TIME_FRACTURE_Rigged_Casual_Hoodie';
+   const bounds=new THREE.Box3().setFromObject(model);
+   const dimensions=bounds.getSize(new THREE.Vector3());
+   const naturalH=Math.max(.1,dimensions.y);
+   const scale=2.47/naturalH;
+   model.scale.multiplyScalar(scale);
+   model.position.set(-bounds.min.x*scale-(dimensions.x*scale)*.5,-bounds.min.y*scale,
+     -bounds.min.z*scale-(dimensions.z*scale)*.5);
+   // Quaternius faces the model's -Z. The old rig's forward is +Z.
+   model.rotation.y=0; // Face the bed with the original protagonist forward direction.
+   model.traverse(o=>{
+    if(!o.isMesh)return;
+    o.frustumCulled=false;o.castShadow=true;o.receiveShadow=false;
+    if(Array.isArray(o.material)) o.material=o.material.map(m=>m.clone());
+    else o.material=o.material.clone();
+    const ms=Array.isArray(o.material)?o.material:[o.material];
+    for(const mat of ms){
+     tfImportedHero.materialCount++;
+     const n=(mat.name||'').toLowerCase();
+     const desired=n==='purple'?0x334853:
+       n==='lightblue'?0x4c667d:
+       n==='skin'?0xc69b7c:
+       n==='hair'?0x241b19:
+       n==='eyebrows'?0x342924:
+       n==='white'?0xdce0dc:null;
+     if(desired!==null)mat.color.setHex(desired);
+     mat.roughness=n==='skin'?.76:n==='hair'?.93:.90;
+     mat.metalness=0;
+    }
+   });
+   // Hide the procedural torso, floating hands, elbow and knee shapes while
+   // preserving their joint groups for original film script compatibility.
+   const oldMeshes=[];
+   hero.traverse(o=>{if(o.isMesh)oldMeshes.push(o)});
+   oldMeshes.forEach(o=>o.visible=false);
+   hero.add(model);
+   const mixer=new THREE.AnimationMixer(model);
+   const actions={};
+   for(const clip of gltf.animations){
+    const action=mixer.clipAction(clip);
+    action.enabled=true;action.setEffectiveWeight(1);
+    if(['Interact','Wave'].includes(clip.name)){
+      action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;
+    }
+    actions[clip.name]=action;
+   }
+   
+   // Mix jeans and shoes from the same Quaternius CC0 rig, retaining its
+   // skinned hoodie + head. This uses shared named bones, not floating props.
+   const applyJeans=alt=>{
+    try {
+     const arm=model.getObjectByName('CharacterArmature');
+     const altArm=alt.scene.getObjectByName('CharacterArmature');
+     if(!arm||!altArm)throw Error('CharacterArmature missing');
+     const originalSkinned=[];
+     arm.traverse(o=>{if(o.isSkinnedMesh)originalSkinned.push(o)});
+     const skin=originalSkinned.find(o=>o.skeleton?.bones?.length>40)?.skeleton;
+     if(!skin)throw Error('Shared humanoid skeleton not found');
+     const bonesByName=new Map(skin.bones.map(b=>[b.name,b]));
+     let swapped=0;
+     const replacements=[];
+     for(const source of altArm.children){
+      if(!/_(Legs|Feet)$/.test(source.name))continue;
+      const item=source.clone(true);
+      item.traverse(mesh=>{
+       if(!mesh.isSkinnedMesh)return;
+       const srcSkin=mesh.skeleton;
+       const matches=srcSkin.bones.map(b=>bonesByName.get(b.name));
+       if(matches.some(x=>!x))throw Error('Skeleton bone mismatch');
+       mesh.bind(new THREE.Skeleton(matches,srcSkin.boneInverses.map(m=>m.clone())),mesh.bindMatrix);
+       mesh.frustumCulled=false;mesh.castShadow=true;
+       mesh.material=mesh.material.clone();
+       if(mesh.material.name==='LightBlue')mesh.material.color.setHex(0x40576c);
+       if(mesh.material.name==='White')mesh.material.color.setHex(0xe0dfd9);
+       if(mesh.material.name==='Red_Dark')mesh.material.color.setHex(0x26313e);
+       mesh.material.roughness=.9;mesh.material.metalness=0;
+      });
+      replacements.push(item);
+     }
+     if(replacements.length!==2)throw Error('Expected legs and footwear from casual outfit');
+     for(const child of arm.children){
+      if(/_(Legs|Feet)$/.test(child.name))child.visible=false;
+     }
+     for(const item of replacements){arm.add(item);swapped++}
+     tfImportedHero.jeansReady=swapped===2;
+     console.info('TIME FRACTURE: fitted denim jeans + sneakers on shared rig',swapped);
+    }catch(err){console.warn('TIME FRACTURE: unable to change lower-body outfit',err)}
+   };
+   const loadJeansFailed=err=>console.warn('TIME FRACTURE: retaining bundled footwear',err);
+   if(window.__TF_JEANS_GLB_B64){
+    try{
+     const raw=atob(window.__TF_JEANS_GLB_B64);
+     const buffer=new Uint8Array(raw.length);
+     for(let i=0;i<raw.length;i++)buffer[i]=raw.charCodeAt(i);
+     loader.parse(buffer.buffer,'',applyJeans,loadJeansFailed);
+    }catch(e){loadJeansFailed(e)}
+   }else loader.load('./assets/characters/casual_2.glb',applyJeans,undefined,loadJeansFailed);
+tfImportedHero.model=model;
+   tfImportedHero.visual=model;
+   tfImportedHero.mixer=mixer;
+   tfImportedHero.actions=actions;
+   tfImportedHero.bones={};
+   model.traverse(o=>{if(o.isBone)tfImportedHero.bones[o.name]=o});
+   tfImportedHero.bounds={height:dimensions.y*scale,width:dimensions.x*scale,depth:dimensions.z*scale};
+   tfImportedHero.ready=true;tfImportedHero.loading=false;
+   tfHeroPlayAction('Idle',.0);
+   document.body.dataset.tfRiggedHero='loaded';
+   console.info('TIME FRACTURE: genuine skinned hoodie protagonist ready',JSON.stringify(tfImportedHero.bounds),
+     gltf.animations.map(x=>x.name).join(','));
+  };
+  const onError=e=>{
+   tfImportedHero.failed=true;tfImportedHero.loading=false;
+   console.warn('TIME FRACTURE: unable to load skeletal avatar',e);
+  };
+  if(window.__TF_HERO_GLB_B64){
+   try {
+    const bytes=atob(window.__TF_HERO_GLB_B64);
+    const array=new Uint8Array(bytes.length);
+    for(let i=0;i<bytes.length;i++)array[i]=bytes.charCodeAt(i);
+    loader.parse(array.buffer,'',onLoad,onError);
+   }catch(e){onError(e)}
+  }else{
+   loader.load('./assets/characters/casual_hoodie.glb',onLoad,undefined,onError);
+  }
+ };
+ if(typeof TFGLTF!=='undefined'&&TFGLTF.GLTFLoader){launch();return}
+ const element=document.createElement('script');
+ element.src='./assets/characters/gltf_loader.js';
+ element.async=true;element.onload=launch;
+ element.onerror=()=>{tfImportedHero.failed=true;tfImportedHero.loading=false;console.warn('TIME FRACTURE: hero loader failed to download')};
+ document.head.appendChild(element);
+}
+function tfHeroPlayAction(name,crossfade=.25){
+ if(!tfImportedHero.ready||!tfImportedHero.actions[name])return;
+ if(name===tfImportedHero.current)return;
+ const next=tfImportedHero.actions[name];
+ if(tfImportedHero.current&&tfImportedHero.actions[tfImportedHero.current]){
+  const prev=tfImportedHero.actions[tfImportedHero.current];
+  prev.fadeOut(crossfade||.02);
+ }
+ next.reset();next.setEffectiveTimeScale(1);next.setEffectiveWeight(1);
+ next.fadeIn(Math.max(.01,crossfade)).play();
+ tfImportedHero.current=name;
+}
+let tfHeroLastMode='';
+function tfHeroUpdate(dt){
+ if(!tfImportedHero.ready)return;
+ const f=cinema?Math.min(1,cinema.elapsed/Math.max(.01,cinema.duration)):0;
+ let next='Idle';
+ // Natural idle/walk on historical transitions, and rigged interaction
+ // during the final part of pulling the wooden box out.
+ if((cinema&&cinema.duration===8.4 && f>.78 && f<.99)||
+   (state==='dialog'&&boxFound&&homePhase==='opening'&&!haveWatch&&hero.visible))next='Interact';
+ else if(cinema&&cinema.duration>3 && /cave|medieval|war|future/.test(
+    document.body.className)&&f>.24&&f<.68)next='Walk';
+ tfHeroPlayAction(next,.30);
+ tfImportedHero.mixer.update(Math.min(.060,Math.max(0,dt)));
+}
+const tfHeroOriginalUpdate=update;
+update=function(dt,t,cinematicDt=dt){
+ tfHeroUpdate(cinematicDt);
+ return tfHeroOriginalUpdate(dt,t,cinematicDt);
+};
+tfBeginHeroLoad();
+console.info('TIME FRACTURE: 3D rigged-model integration initialized');
+
+
+// Rigged protagonist finishing: pose the actual skeletal arms at the box corners.
+// The previous mixer made the new human stand idle while the prop floated.
+tfStageBoxCarry.set(3.17,1.04,2.55);
+let tfHumanModelRestOffset=null;
+const tfRiggyUp=new THREE.Vector3(0,1,0);
+function tfBoneDelta(bone,from,to){
+ if(!bone||from.lengthSq()<.00001||to.lengthSq()<.00001)return;
+ from.normalize();to.normalize();
+ const change=new THREE.Quaternion().setFromUnitVectors(from,to);
+ const parentQ=bone.parent.getWorldQuaternion(new THREE.Quaternion());
+ const adjusted=parentQ.clone().invert().multiply(change).multiply(parentQ);
+ bone.quaternion.premultiply(adjusted);
+}
+function tfRigArmToTarget(upper,lower,wrist,target,side){
+ if(!upper||!lower||!wrist)return;
+ hero.updateMatrixWorld(true);
+ const shoulder=upper.getWorldPosition(new THREE.Vector3());
+ const e=lower.getWorldPosition(new THREE.Vector3());
+ const w=wrist.getWorldPosition(new THREE.Vector3());
+ const a=shoulder.distanceTo(e),b=e.distanceTo(w);
+ const to=target.clone().sub(shoulder),distance=to.length();
+ if(a<.045||b<.045||distance<.05)return;
+ const d=Math.max(.08,Math.min(distance,a+b-.018));
+ const dir=to.normalize();
+ const project=(d*d+a*a-b*b)/(2*d);
+ const height=Math.sqrt(Math.max(0,a*a-project*project));
+ const pole=new THREE.Vector3(-.25,-.9,side*.65);
+ pole.addScaledVector(dir,-pole.dot(dir)).normalize();
+ const elbowGoal=shoulder.clone().addScaledVector(dir,project).addScaledVector(pole,height);
+ tfBoneDelta(upper,e.clone().sub(shoulder),elbowGoal.clone().sub(shoulder));
+ hero.updateMatrixWorld(true);
+ const curE=lower.getWorldPosition(new THREE.Vector3());
+ const curW=wrist.getWorldPosition(new THREE.Vector3());
+ tfBoneDelta(lower,curW.sub(curE),target.clone().sub(curE));
+ hero.updateMatrixWorld(true);
+}
+function tfGetImportedBone(name){
+ const exact=tfImportedHero.bones[name];
+ if(exact)return exact;
+ const target=name.replace(/[^a-z0-9]/gi,'').toLowerCase();
+ for(const [key,node] of Object.entries(tfImportedHero.bones)){
+  if(key.replace(/[^a-z0-9]/gi,'').toLowerCase()===target)return node;
+ }
+ return null;
+}
+function tfRigOnRender(){
+ if(!tfImportedHero.ready)return;
+ if(tfHumanModelRestOffset===null)tfHumanModelRestOffset=tfImportedHero.visual.position.y;
+ tfImportedHero.visual.position.y=tfHumanModelRestOffset+Math.max(0,-hero.position.y);
+ const holdForDialog=state==='dialog'&&boxFound&&homePhase==='opening'&&!haveWatch;
+ if(!hero.visible||(!holdForDialog&&(!cinema||cinema.duration!==8.4)))return;
+ const f=holdForDialog?1:Math.min(1,cinema.elapsed/cinema.duration);
+ if(f<.79)return;
+ const progress=soft((f-.79)/.13);
+ if(progress<=0)return;
+ const b=woodenBox.position;
+ const L=new THREE.Vector3(160+b.x-.21,b.y+.17,b.z+.19);
+ const R=new THREE.Vector3(160+b.x-.21,b.y+.17,b.z-.19);
+ // Use the loaded armature (not the obsolete capsule shoulder joints).
+ const originalLeft=tfGetImportedBone('Wrist.L');
+ const originalRight=tfGetImportedBone('Wrist.R');
+ if(!originalLeft||!originalRight)return;
+ tfRigArmToTarget(tfGetImportedBone('UpperArm.L'),
+   tfGetImportedBone('LowerArm.L'),originalLeft,L,-1);
+ tfRigArmToTarget(tfGetImportedBone('UpperArm.R'),
+   tfGetImportedBone('LowerArm.R'),originalRight,R,1);
+ // Translate the prop to the ACTUAL wrist midpoint, never hover below both hands.
+ // Only attach during the final raise (after it clears the bed frame).
+ const pL=originalLeft.getWorldPosition(new THREE.Vector3());
+ const pR=originalRight.getWorldPosition(new THREE.Vector3());
+ const mid=pL.add(pR).multiplyScalar(.5);
+ const carry=photoRoom.worldToLocal(mid);
+ const desired=new THREE.Vector3(
+   Math.max(3.04,Math.min(3.53,carry.x+.19)),
+   Math.max(1.03,Math.min(1.51,carry.y-.21)),
+   Math.max(2.34,Math.min(2.75,carry.z))
+ );
+ const stick=holdForDialog?1:soft((f-.82)/.15);
+ woodenBox.position.lerp(desired,stick);
+}
+const tfRigOriginalRenderer=renderer.render.bind(renderer);
+renderer.render=function(sceneObject,viewCamera){
+ tfRigOnRender();
+ return tfRigOriginalRenderer(sceneObject,viewCamera);
+};
+console.info('TIME FRACTURE: true armature reach for wooden box enabled');
