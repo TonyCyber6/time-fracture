@@ -990,7 +990,7 @@ window.TIME_FRACTURE_CHARACTER=()=>({
  ready:tfImportedHero.ready,loading:tfImportedHero.loading,failed:tfImportedHero.failed,
  model:'Quaternius Casual Hoodie (CC0)',height:tfImportedHero.bounds?.height||null,
  animations:Object.keys(tfImportedHero.actions),current:tfImportedHero.current,
- skinnedMeshes:tfImportedHero.model?tfImportedHero.model.getObjectsByProperty('isSkinnedMesh',true).length:0
+ skinnedMeshes:tfImportedHero.model?tfImportedHero.model.getObjectsByProperty('isSkinnedMesh',true).length:0,jeansReady:!!tfImportedHero.jeansReady
 });
 function tfBeginHeroLoad(){
  const launch=()=>{
@@ -1010,7 +1010,7 @@ function tfBeginHeroLoad(){
    model.position.set(-bounds.min.x*scale-(dimensions.x*scale)*.5,-bounds.min.y*scale,
      -bounds.min.z*scale-(dimensions.z*scale)*.5);
    // Quaternius faces the model's -Z. The old rig's forward is +Z.
-   model.rotation.y=Math.PI;
+   model.rotation.y=0; // Face the bed with the original protagonist forward direction.
    model.traverse(o=>{
     if(!o.isMesh)return;
     o.frustumCulled=false;o.castShadow=true;o.receiveShadow=false;
@@ -1047,7 +1047,58 @@ function tfBeginHeroLoad(){
     }
     actions[clip.name]=action;
    }
-   tfImportedHero.model=model;
+   
+   // Mix jeans and shoes from the same Quaternius CC0 rig, retaining its
+   // skinned hoodie + head. This uses shared named bones, not floating props.
+   const applyJeans=alt=>{
+    try {
+     const arm=model.getObjectByName('CharacterArmature');
+     const altArm=alt.scene.getObjectByName('CharacterArmature');
+     if(!arm||!altArm)throw Error('CharacterArmature missing');
+     const originalSkinned=[];
+     arm.traverse(o=>{if(o.isSkinnedMesh)originalSkinned.push(o)});
+     const skin=originalSkinned.find(o=>o.skeleton?.bones?.length>40)?.skeleton;
+     if(!skin)throw Error('Shared humanoid skeleton not found');
+     const bonesByName=new Map(skin.bones.map(b=>[b.name,b]));
+     let swapped=0;
+     const replacements=[];
+     for(const source of altArm.children){
+      if(!/_(Legs|Feet)$/.test(source.name))continue;
+      const item=source.clone(true);
+      item.traverse(mesh=>{
+       if(!mesh.isSkinnedMesh)return;
+       const srcSkin=mesh.skeleton;
+       const matches=srcSkin.bones.map(b=>bonesByName.get(b.name));
+       if(matches.some(x=>!x))throw Error('Skeleton bone mismatch');
+       mesh.bind(new THREE.Skeleton(matches,srcSkin.boneInverses.map(m=>m.clone())),mesh.bindMatrix);
+       mesh.frustumCulled=false;mesh.castShadow=true;
+       mesh.material=mesh.material.clone();
+       if(mesh.material.name==='LightBlue')mesh.material.color.setHex(0x40576c);
+       if(mesh.material.name==='White')mesh.material.color.setHex(0xe0dfd9);
+       if(mesh.material.name==='Red_Dark')mesh.material.color.setHex(0x26313e);
+       mesh.material.roughness=.9;mesh.material.metalness=0;
+      });
+      replacements.push(item);
+     }
+     if(replacements.length!==2)throw Error('Expected legs and footwear from casual outfit');
+     for(const child of arm.children){
+      if(/_(Legs|Feet)$/.test(child.name))child.visible=false;
+     }
+     for(const item of replacements){arm.add(item);swapped++}
+     tfImportedHero.jeansReady=swapped===2;
+     console.info('TIME FRACTURE: fitted denim jeans + sneakers on shared rig',swapped);
+    }catch(err){console.warn('TIME FRACTURE: unable to change lower-body outfit',err)}
+   };
+   const loadJeansFailed=err=>console.warn('TIME FRACTURE: retaining bundled footwear',err);
+   if(window.__TF_JEANS_GLB_B64){
+    try{
+     const raw=atob(window.__TF_JEANS_GLB_B64);
+     const buffer=new Uint8Array(raw.length);
+     for(let i=0;i<raw.length;i++)buffer[i]=raw.charCodeAt(i);
+     loader.parse(buffer.buffer,'',applyJeans,loadJeansFailed);
+    }catch(e){loadJeansFailed(e)}
+   }else loader.load('./assets/characters/casual_2.glb',applyJeans,undefined,loadJeansFailed);
+tfImportedHero.model=model;
    tfImportedHero.visual=model;
    tfImportedHero.mixer=mixer;
    tfImportedHero.actions=actions;
