@@ -1152,7 +1152,8 @@ function tfHeroUpdate(dt){
  let next='Idle';
  // Natural idle/walk on historical transitions, and rigged interaction
  // during the final part of pulling the wooden box out.
- if(cinema&&cinema.duration===8.4 && f>.78 && f<.99)next='Interact';
+ if((cinema&&cinema.duration===8.4 && f>.78 && f<.99)||
+   (state==='dialog'&&boxFound&&homePhase==='opening'&&!haveWatch&&hero.visible))next='Interact';
  else if(cinema&&cinema.duration>3 && /cave|medieval|war|future/.test(
     document.body.className)&&f>.24&&f<.68)next='Walk';
  tfHeroPlayAction(next,.30);
@@ -1207,8 +1208,9 @@ function tfRigOnRender(){
  if(!tfImportedHero.ready)return;
  if(tfHumanModelRestOffset===null)tfHumanModelRestOffset=tfImportedHero.visual.position.y;
  tfImportedHero.visual.position.y=tfHumanModelRestOffset+Math.max(0,-hero.position.y);
- if(!hero.visible||!cinema||cinema.duration!==8.4)return;
- const f=Math.min(1,cinema.elapsed/cinema.duration);
+ const holdForDialog=state==='dialog'&&boxFound&&homePhase==='opening'&&!haveWatch;
+ if(!hero.visible||(!holdForDialog&&(!cinema||cinema.duration!==8.4)))return;
+ const f=holdForDialog?1:Math.min(1,cinema.elapsed/cinema.duration);
  if(f<.79)return;
  const progress=soft((f-.79)/.13);
  if(progress<=0)return;
@@ -1222,6 +1224,19 @@ function tfRigOnRender(){
    tfImportedHero.bones['LowerArm.L'],originalLeft,L,-1);
  tfRigArmToTarget(tfImportedHero.bones['UpperArm.R'],
    tfImportedHero.bones['LowerArm.R'],originalRight,R,1);
+ // Translate the prop to the ACTUAL wrist midpoint, never hover below both hands.
+ // Only attach during the final raise (after it clears the bed frame).
+ const pL=originalLeft.getWorldPosition(new THREE.Vector3());
+ const pR=originalRight.getWorldPosition(new THREE.Vector3());
+ const mid=pL.add(pR).multiplyScalar(.5);
+ const carry=photoRoom.worldToLocal(mid);
+ const desired=new THREE.Vector3(
+   Math.max(3.04,Math.min(3.53,carry.x+.19)),
+   Math.max(1.03,Math.min(1.51,carry.y-.21)),
+   Math.max(2.34,Math.min(2.75,carry.z))
+ );
+ const stick=holdForDialog?1:soft((f-.82)/.15);
+ woodenBox.position.lerp(desired,stick);
 }
 const tfRigOriginalRenderer=renderer.render.bind(renderer);
 renderer.render=function(sceneObject,viewCamera){
