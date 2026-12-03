@@ -29,6 +29,8 @@ jobs:
             const base=fs.readFileSync('base.html','utf8');
             const plugin=fs.readFileSync('chapter1_plugin.js','utf8');
             const three=fs.readFileSync('node_modules/three/build/three.min.js','utf8');
+            const heroLoader=fs.readFileSync('assets/characters/gltf_loader.js','utf8');
+            const heroGLB=fs.readFileSync('assets/characters/casual_hoodie.glb').toString('base64');
             const cdn='<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>';
             const marker='finishUltraSetup();\n\nlet last=performance.now()';
             if(!base.includes(cdn)||!base.includes(marker))throw Error('Game base markup changed. Update QA harness.');
@@ -47,14 +49,15 @@ jobs:
                   box:woodenBox.getWorldPosition(v).toArray(),leftHand:hero.userData.hands[0].getWorldPosition(p).toArray(),
                   rightHand:hero.userData.hands[1].getWorldPosition(new THREE.Vector3()).toArray(),
                   pelvis:hero.position.toArray(),torso:hero.userData.spine.getWorldPosition(new THREE.Vector3()).toArray(),
-                  watchVisible:bedroomWatch.visible,lidAngle:lidPivot.rotation.x,camera:camera.position.toArray(),webgl:renderer.getContext()!==null};}
+                  watchVisible:bedroomWatch.visible,lidAngle:lidPivot.rotation.x,camera:camera.position.toArray(),webgl:renderer.getContext()!==null,rig:window.TIME_FRACTURE_CHARACTER?.()};}
               };
               updateCamera=function(dt){return qaCameraBefore(window.__qa.frozen?0:dt)};
             `;
-            let html=base.replace(cdn,'<script>'+three+'</script>')
+            const prelude='<script>'+three+'</script><script>'+heroLoader+'</script><script>window.__TF_HERO_GLB_B64="'+heroGLB+'";</script>';
+            let html=base.replace(cdn,prelude)
               .replace(marker,'finishUltraSetup();\n'+plugin+'\n'+hook+'\nlet last=performance.now()');
             fs.writeFileSync('qa-frames/test.html',html);
-            const playable=base.replace(cdn,'<script>'+three+'</script>')
+            const playable=base.replace(cdn,prelude)
               .replace(marker,'finishUltraSetup();\n'+plugin+'\nlet last=performance.now()');
             fs.writeFileSync('qa-frames/TIME_FRACTURE_PLAYABLE.html',playable);
             let browser;
@@ -68,6 +71,8 @@ jobs:
               await page.goto('file://'+path.resolve('qa-frames/test.html'),{waitUntil:'domcontentloaded',timeout:90000});
               await page.waitForTimeout(3500);
               if(!await page.evaluate('typeof window.__qa!=="undefined"'))throw Error('QA injection did not load: '+JSON.stringify(errors));
+              await page.waitForFunction(()=>window.TIME_FRACTURE_CHARACTER?.().ready,null,{timeout:28000});
+              console.log('RIGGED HUMAN READY',JSON.stringify(await page.evaluate('TIME_FRACTURE_CHARACTER()')));
               console.log('GAME READY',JSON.stringify(await page.evaluate('__qa.start()')));
               console.log('PICKUP START',JSON.stringify(await page.evaluate('__qa.pickup()')));
               async function frame(group,i,f){
