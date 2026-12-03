@@ -1204,6 +1204,15 @@ function tfRigArmToTarget(upper,lower,wrist,target,side){
  tfBoneDelta(lower,curW.sub(curE),target.clone().sub(curE));
  hero.updateMatrixWorld(true);
 }
+function tfGetImportedBone(name){
+ const exact=tfImportedHero.bones[name];
+ if(exact)return exact;
+ const target=name.replace(/[^a-z0-9]/gi,'').toLowerCase();
+ for(const [key,node] of Object.entries(tfImportedHero.bones)){
+  if(key.replace(/[^a-z0-9]/gi,'').toLowerCase()===target)return node;
+ }
+ return null;
+}
 function tfRigOnRender(){
  if(!tfImportedHero.ready)return;
  if(tfHumanModelRestOffset===null)tfHumanModelRestOffset=tfImportedHero.visual.position.y;
@@ -1218,12 +1227,13 @@ function tfRigOnRender(){
  const L=new THREE.Vector3(160+b.x-.21,b.y+.17,b.z+.19);
  const R=new THREE.Vector3(160+b.x-.21,b.y+.17,b.z-.19);
  // Use the loaded armature (not the obsolete capsule shoulder joints).
- const originalLeft=tfImportedHero.bones['Wrist.L'];
- const originalRight=tfImportedHero.bones['Wrist.R'];
- tfRigArmToTarget(tfImportedHero.bones['UpperArm.L'],
-   tfImportedHero.bones['LowerArm.L'],originalLeft,L,-1);
- tfRigArmToTarget(tfImportedHero.bones['UpperArm.R'],
-   tfImportedHero.bones['LowerArm.R'],originalRight,R,1);
+ const originalLeft=tfGetImportedBone('Wrist.L');
+ const originalRight=tfGetImportedBone('Wrist.R');
+ if(!originalLeft||!originalRight)return;
+ tfRigArmToTarget(tfGetImportedBone('UpperArm.L'),
+   tfGetImportedBone('LowerArm.L'),originalLeft,L,-1);
+ tfRigArmToTarget(tfGetImportedBone('UpperArm.R'),
+   tfGetImportedBone('LowerArm.R'),originalRight,R,1);
  // Translate the prop to the ACTUAL wrist midpoint, never hover below both hands.
  // Only attach during the final raise (after it clears the bed frame).
  const pL=originalLeft.getWorldPosition(new THREE.Vector3());
