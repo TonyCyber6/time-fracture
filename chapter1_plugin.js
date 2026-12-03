@@ -908,12 +908,12 @@ function tfMacroArm(f){
  const wrist=pos.add(new THREE.Vector3(.02,.045+.03*raise,.03+.34*retreat));
  const elbow=new THREE.Vector3(3.17,1.50,3.50+.35*retreat);
  tfMacroHand.position.copy(wrist);tfMacroHand.rotation.set(-.22-.3*raise,0,-.35);
- tfMacroHand.visible=f>.09&&retreat<.95;
+ tfMacroHand.visible=f>.09&&f<.63;
  const d=wrist.clone().sub(elbow);
  tfMacroSleeve.position.copy(elbow).addScaledVector(d,.45);
  tfMacroSleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());
  tfMacroSleeve.scale.set(1,d.length()*.85,1);
- tfMacroSleeve.visible=tfMacroHand.visible;
+ tfMacroSleeve.visible=false; // Keep the watch face clear: previous close-up was blocked by this giant sleeve.
 }
 function tfMacroClean(){
  tfMacroActive=false;tfMacroHand.visible=false;tfMacroSleeve.visible=false;
