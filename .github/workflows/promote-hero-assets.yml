@@ -1,0 +1,39 @@
+name: Promote verified rigged protagonist assets
+on:
+  push:
+    branches: [qa-visual-playtest]
+    paths: ['.github/workflows/promote-hero-assets.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout verified QA assets
+        uses: actions/checkout@v4
+        with:
+          ref: qa-visual-playtest
+          path: qa
+      - name: Checkout published main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: live
+      - name: Publish reusable 3D assets and provenance
+        shell: bash
+        run: |
+          mkdir -p live/assets/characters
+          cp qa/assets/characters/casual_hoodie.glb live/assets/characters/
+          cp qa/assets/characters/casual_2.glb live/assets/characters/
+          cp qa/assets/characters/gltf_loader.js live/assets/characters/
+          cp qa/assets/characters/README.md live/assets/characters/
+          cd live
+          git config user.name "time-fracture-qa"
+          git config user.email "time-fracture-qa@users.noreply.github.com"
+          git add assets/characters/
+          if ! git diff --cached --quiet; then
+            git commit -m "Host CC0 rigged casual character and animation loader"
+            git push origin HEAD:main
+          fi
