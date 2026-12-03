@@ -75,6 +75,7 @@ jobs:
               await page.waitForFunction(()=>window.TIME_FRACTURE_CHARACTER?.().ready,null,{timeout:28000});
               await page.waitForFunction(()=>window.TIME_FRACTURE_CHARACTER?.().jeansReady,null,{timeout:25000});
               console.log('RIGGED HUMAN READY',JSON.stringify(await page.evaluate('TIME_FRACTURE_CHARACTER()')));
+              console.log('HERO ARM JOINTS',JSON.stringify(await page.evaluate(()=>Object.keys(tfImportedHero.bones).filter(x=>/wrist|arm/i.test(x)))));
               console.log('GAME READY',JSON.stringify(await page.evaluate('__qa.start()')));
               console.log('PICKUP START',JSON.stringify(await page.evaluate('__qa.pickup()')));
               async function frame(group,i,f){
@@ -92,6 +93,7 @@ jobs:
               console.log('CUT TO CLOSEUP',JSON.stringify(await page.evaluate('__qa.toEnd()')));
               for(const f of [.18,.45,.72,.93])await frame('opening_close',i++,f);
               await page.screenshot({path:'qa-frames/final.png'});
+              if(errors.length)throw Error('Game runtime errors: '+errors.slice(0,4).join('; '));
             } finally {
               fs.writeFileSync('qa-frames/qa-report.json',JSON.stringify({frames,errors},null,2));
               if(browser)await browser.close();
