@@ -31,6 +31,7 @@ jobs:
             const three=fs.readFileSync('node_modules/three/build/three.min.js','utf8');
             const heroLoader=fs.readFileSync('assets/characters/gltf_loader.js','utf8');
             const heroGLB=fs.readFileSync('assets/characters/casual_hoodie.glb').toString('base64');
+            const jeansGLB=fs.readFileSync('assets/characters/casual_2.glb').toString('base64');
             const cdn='<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>';
             const marker='finishUltraSetup();\n\nlet last=performance.now()';
             if(!base.includes(cdn)||!base.includes(marker))throw Error('Game base markup changed. Update QA harness.');
@@ -53,7 +54,7 @@ jobs:
               };
               updateCamera=function(dt){return qaCameraBefore(window.__qa.frozen?0:dt)};
             `;
-            const prelude='<script>'+three+'</script><script>'+heroLoader+'</script><script>window.__TF_HERO_GLB_B64="'+heroGLB+'";</script>';
+            const prelude='<script>'+three+'</script><script>'+heroLoader+'</script><script>window.__TF_HERO_GLB_B64="'+heroGLB+'";window.__TF_JEANS_GLB_B64="'+jeansGLB+'";</script>';
             let html=base.replace(cdn,prelude)
               .replace(marker,'finishUltraSetup();\n'+plugin+'\n'+hook+'\nlet last=performance.now()');
             fs.writeFileSync('qa-frames/test.html',html);
@@ -72,6 +73,7 @@ jobs:
               await page.waitForTimeout(3500);
               if(!await page.evaluate('typeof window.__qa!=="undefined"'))throw Error('QA injection did not load: '+JSON.stringify(errors));
               await page.waitForFunction(()=>window.TIME_FRACTURE_CHARACTER?.().ready,null,{timeout:28000});
+              await page.waitForFunction(()=>window.TIME_FRACTURE_CHARACTER?.().jeansReady,null,{timeout:25000});
               console.log('RIGGED HUMAN READY',JSON.stringify(await page.evaluate('TIME_FRACTURE_CHARACTER()')));
               console.log('GAME READY',JSON.stringify(await page.evaluate('__qa.start()')));
               console.log('PICKUP START',JSON.stringify(await page.evaluate('__qa.pickup()')));
