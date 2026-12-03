@@ -44,7 +44,42 @@
         0.39,
         3.65
       ],
-      "webgl": true
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 10
+      }
     },
     {
       "group": "pickup",
@@ -90,7 +125,42 @@
         0.39,
         3.65
       ],
-      "webgl": true
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 10
+      }
     },
     {
       "group": "pickup",
@@ -136,7 +206,42 @@
         0.39,
         3.65
       ],
-      "webgl": true
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 10
+      }
     },
     {
       "group": "pickup",
@@ -182,7 +287,42 @@
         2.23,
         4.72
       ],
-      "webgl": true
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 10
+      }
     },
     {
       "group": "opening_wide",
@@ -228,7 +368,42 @@
         2.0501580810546876,
         3.82637939453125
       ],
-      "webgl": true
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Interact",
+        "skinnedMeshes": 10
+      }
     },
     {
       "group": "opening_wide",
@@ -274,7 +449,42 @@
         1.910048038587033,
         3.4901152926088796
       ],
-      "webgl": true
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 10
+      }
     },
     {
       "group": "opening_close",
@@ -320,7 +530,42 @@
         1.8391720964216378,
         3.3487581446324564
       ],
-      "webgl": true
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 10
+      }
     },
     {
       "group": "opening_close",
@@ -366,7 +611,42 @@
         1.82445158637625,
         3.326677379564375
       ],
-      "webgl": true
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 10
+      }
     },
     {
       "group": "opening_close",
@@ -412,7 +692,42 @@
         1.803831273845288,
         3.2957469107679316
       ],
-      "webgl": true
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 10
+      }
     },
     {
       "group": "opening_close",
@@ -458,7 +773,42 @@
         1.8000233468843012,
         3.2900350203264517
       ],
-      "webgl": true
+      "webgl": true,
+      "rig": {
+        "ready": true,
+        "loading": false,
+        "failed": false,
+        "model": "Quaternius Casual Hoodie (CC0)",
+        "height": 2.47,
+        "animations": [
+          "Death",
+          "Gun_Shoot",
+          "HitRecieve",
+          "HitRecieve_2",
+          "Idle",
+          "Idle_Gun",
+          "Idle_Gun_Pointing",
+          "Idle_Gun_Shoot",
+          "Idle_Neutral",
+          "Idle_Sword",
+          "Interact",
+          "Kick_Left",
+          "Kick_Right",
+          "Punch_Left",
+          "Punch_Right",
+          "Roll",
+          "Run",
+          "Run_Back",
+          "Run_Left",
+          "Run_Right",
+          "Run_Shoot",
+          "Sword_Slash",
+          "Walk",
+          "Wave"
+        ],
+        "current": "Idle",
+        "skinnedMeshes": 10
+      }
     }
   ],
   "errors": []
