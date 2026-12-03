@@ -32,7 +32,7 @@ jobs:
             const cdn='<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>';
             const marker='finishUltraSetup();\n\nlet last=performance.now()';
             if(!base.includes(cdn)||!base.includes(marker))throw Error('Game base markup changed. Update QA harness.');
-            const hook=String.raw\`
+            const hook=String.raw`
               const qaCameraBefore=updateCamera;
               window.__qa={
                 frozen:true,
@@ -50,7 +50,7 @@ jobs:
                   watchVisible:bedroomWatch.visible,lidAngle:lidPivot.rotation.x,camera:camera.position.toArray(),webgl:renderer.getContext()!==null};}
               };
               updateCamera=function(dt){return qaCameraBefore(window.__qa.frozen?0:dt)};
-            \`;
+            `;
             let html=base.replace(cdn,'<script>'+three+'</script>')
               .replace(marker,'finishUltraSetup();\n'+plugin+'\n'+hook+'\nlet last=performance.now()');
             fs.writeFileSync('qa-frames/test.html',html);
