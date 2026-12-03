@@ -1,0 +1,156 @@
+
+// TIME FRACTURE: Chapter One cinematic polish; runs INSIDE the original game closure.
+const ch1Marks=new Set(),ch1Descriptions={
+ couch:['The leather couches','Everything sits where you remember it, but the basement is almost unnaturally quiet.'],
+ desk:['The computer clock','Your purple desktop flashes 00:00:00 — CLOCK NOT SYNCHRONIZED — then returns to normal.'],
+ posters:['Posters and collectibles','The posters are familiar. One of the little figures seems to be watching the bed.'],
+ bed:['A sound under the bed','The pillows are still warm. There is a faint scraping sound somewhere underneath.'],
+ tv:['The silent television','A blue shimmer briefly appears across the switched-off screen.'],
+ guitars:['The guitar rack','One guitar string resonates softly even though you never touched it.'],
+ figures:['Your miniature collection','Painted faces, carefully sculpted hair, different outfits and poses. One figure faces the bed.'],
+ window:['The basement window','The curtains barely move. Outside, the night seems strangely still.']
+};
+const ch1Style=document.createElement('style');
+ch1Style.textContent=[
+ '#ch1Observation{position:fixed;bottom:100px;left:24px;z-index:12;max-width:min(450px,calc(100vw - 46px));padding:17px 21px;background:linear-gradient(125deg,#08151df1,#181d24f2);border:1px solid #c8b68a80;border-left:3px solid #e5ba84;border-radius:9px;box-shadow:0 18px 50px #000a;opacity:0;transform:translateY(9px);transition:opacity .22s,transform .22s;pointer-events:none}',
+ '#ch1Observation.visible{opacity:1;transform:none;pointer-events:auto}',
+ '#ch1Observation .eyebrow{color:#d7be95;font-size:9px;letter-spacing:.2em}',
+ '#ch1Observation strong{display:block;font:600 19px Georgia,serif;color:#f6e8d2;margin:7px 0}',
+ '#ch1Observation p{color:#d0d8d9;line-height:1.5;font-size:13px;margin:0}',
+ '#ch1Observation button{position:absolute;top:4px;right:6px;background:transparent;border:0;padding:5px 8px;font-size:19px}',
+ 'body.cinematic #ch1Observation,body:not(.in-home) #ch1Observation{opacity:0;pointer-events:none}',
+ '#ch1TimeWarp{position:fixed;inset:-9%;z-index:6;opacity:0;display:none;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 22%,#5db5d51d 51%,#02071983 88%);overflow:hidden}',
+ '#ch1TimeWarp:before{position:absolute;inset:-25%;content:"";background:repeating-conic-gradient(from 8deg,#5bd7e720 0deg 2deg,transparent 3deg 15deg);animation:ch1Reverse 4s linear infinite}',
+ '#ch1TimeWarp:after{position:absolute;inset:0;content:"";background:repeating-linear-gradient(96deg,transparent 0 38px,#c6f6fc12 42px,transparent 46px);animation:ch1Rattle .25s ease-in-out infinite alternate}',
+ '@keyframes ch1Reverse{to{transform:rotate(-360deg)}}@keyframes ch1Rattle{to{transform:translateX(1.2%)}}',
+ '@media(max-width:600px){#ch1Observation{left:12px;bottom:85px;padding:12px 16px;max-width:calc(100vw - 24px)}}'
+].join('');
+document.head.appendChild(ch1Style);
+const ch1Panel=document.createElement('section');ch1Panel.id='ch1Observation';ch1Panel.setAttribute('aria-live','polite');
+ch1Panel.innerHTML='<button type="button" aria-label="Close observation">×</button><div class="eyebrow">AN ORDINARY EVENING · OBSERVATION</div><strong></strong><p></p>';document.body.appendChild(ch1Panel);
+const ch1Warp=document.createElement('div');ch1Warp.id='ch1TimeWarp';ch1Warp.setAttribute('aria-hidden','true');document.body.appendChild(ch1Warp);
+let ch1PanelTimeout=0,ch1Audio=null,ch1AmbientGain=null,ch1AudioEnabled=true,ch1WatchSequence=false,ch1TickStep=-1,ch1TravelPlayed=false,ch1OldExposure=null;
+try{ch1AudioEnabled=localStorage.getItem('timefracture_sound_off')!=='true'}catch(e){}
+const ch1AudioBtn=document.createElement('button');
+ch1AudioBtn.type='button';ch1AudioBtn.style.cssText='font-size:12px;padding:8px 10px;border-radius:9px;background:#10242cf0;border:1px solid #95bac277';
+ch1AudioBtn.textContent=ch1AudioEnabled?'Sound: On':'Sound: Off';ch1AudioBtn.title='Toggle bedroom ambience and cinematic sound';
+$('performanceControls').insertBefore(ch1AudioBtn,$('fpsCounter'));
+function ch1InitAudio(){
+ if(!ch1AudioEnabled)return null;
+ if(!ch1Audio){
+  try{
+   const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return null;
+   ch1Audio=new Ctx();ch1AmbientGain=ch1Audio.createGain();ch1AmbientGain.gain.value=0;ch1AmbientGain.connect(ch1Audio.destination);
+   const hum=ch1Audio.createOscillator();hum.type='sine';hum.frequency.value=58;hum.connect(ch1AmbientGain);hum.start();
+  }catch(error){console.warn('Time Fracture optional sound:',error);return null}
+ }
+ if(ch1Audio.state==='suspended')ch1Audio.resume().catch(()=>{});
+ return ch1Audio;
+}
+function ch1Ambient(on){if(ch1AmbientGain&&ch1Audio)ch1AmbientGain.gain.setTargetAtTime(on&&ch1AudioEnabled?.008:0,ch1Audio.currentTime,.3)}
+function ch1Tone(f=.0,d=.1,v=.02,kind='triangle',slide=0,delay=0){
+ const ctx=ch1InitAudio();if(!ctx)return;
+ const t=ctx.currentTime+delay,osc=ctx.createOscillator(),g=ctx.createGain();osc.type=kind;
+ osc.frequency.setValueAtTime(Math.max(1,f),t);
+ if(slide)osc.frequency.exponentialRampToValueAtTime(Math.max(1,f+slide),t+d);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),t+.008);
+ g.gain.exponentialRampToValueAtTime(.0001,t+d);
+ osc.connect(g);g.connect(ctx.destination);osc.start(t);osc.stop(t+d+.02);
+ osc.onended=()=>{osc.disconnect();g.disconnect()};
+}
+function ch1Tick(fast=false){ch1Tone(fast?1600:1050,.035,fast?.043:.025,'triangle',-400);ch1Tone(470,.046,.011,'sine',-150,.014)}
+function ch1Wood(){ch1Tone(145,.20,.025,'sawtooth',-75);ch1Tone(440,.08,.012,'triangle',-180,.06)}
+function ch1TravelSound(){if(ch1TravelPlayed)return;ch1TravelPlayed=true;ch1Tone(115,1.25,.052,'sawtooth',720);ch1Tone(440,1.14,.035,'triangle',1190,.09);ch1Tone(78,.8,.035,'sine',-33,.45)}
+function ch1WarpTo(v){ch1Warp.style.opacity=String(Math.max(0,Math.min(1,v))*.85);ch1Warp.style.display=v>.005?'block':'none'}
+ch1AudioBtn.onclick=()=>{ch1AudioEnabled=!ch1AudioEnabled;ch1AudioBtn.textContent=ch1AudioEnabled?'Sound: On':'Sound: Off';try{localStorage.setItem('timefracture_sound_off',ch1AudioEnabled?'false':'true')}catch(e){}if(ch1AudioEnabled)ch1InitAudio();ch1Ambient(homePhase==='opening')};
+function ch1HidePanel(){clearTimeout(ch1PanelTimeout);ch1Panel.classList.remove('visible')}
+ch1Panel.querySelector('button').onclick=ch1HidePanel;
+function ch1Observe(which){
+ const entry=ch1Descriptions[which];if(!entry)return;
+ ch1Marks.add(which);try{localStorage.setItem('timefracture_prologue_observations',JSON.stringify([...ch1Marks]))}catch(e){}
+ ch1HidePanel();ch1Panel.querySelector('strong').textContent=entry[0];ch1Panel.querySelector('p').textContent=entry[1];
+ ch1Panel.classList.add('visible');ch1PanelTimeout=setTimeout(ch1HidePanel,8500);
+ if(which==='guitars'){[164.8,220,329.6].forEach((f,i)=>ch1Tone(f,.40,.015,'triangle',-f*.15,i*.12))}
+ if(which==='couch'||which==='bed')ch1Wood();
+ if(which==='tv'){const c=homeTvScreen.material.color.clone();homeTvScreen.material.color.set(0x264257);ch1Tone(100,.12,.012,'sawtooth',-35);setTimeout(()=>homeTvScreen.material.color.copy(c),540)}
+ if(which==='desk'){
+  try{
+   const mat=screenPanel.material,old=mat.map,light=screenLight.intensity;
+   const c=document.createElement('canvas');c.width=640;c.height=360;const g=c.getContext('2d');
+   if(old?.image)g.drawImage(old.image,0,0,640,360);else{g.fillStyle='#202044';g.fillRect(0,0,640,360)}
+   g.fillStyle='#07121de0';g.fillRect(116,118,408,130);g.strokeStyle='#a0dae0';g.strokeRect(116,118,408,130);
+   g.fillStyle='#e7f6f5';g.textAlign='center';g.font='bold 27px monospace';g.fillText('00 : 00 : 00',320,175);
+   g.font='16px monospace';g.fillText('CLOCK NOT SYNCHRONIZED',320,218);
+   const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;mat.map=tex;mat.needsUpdate=true;screenLight.intensity=light+.2;
+   ch1Tone(680,.10,.016,'triangle',-310);
+   setTimeout(()=>{mat.map=old;mat.needsUpdate=true;screenLight.intensity=light;tex.dispose()},1850);
+  }catch(error){console.warn('Optional monitor clue skipped',error)}
+ }
+}
+const ch1InspectOriginal=inspectHome;
+inspectHome=function(which){
+ if(homePhase==='opening')return ch1Observe(which);
+ return ch1InspectOriginal(({guitars:'posters',figures:'posters',window:'tv'})[which]||which);
+};
+homeTargets.push(
+ {id:'ch1Guitars',label:'Inspect three guitars',pos:new THREE.Vector3(165,0,-1.34),range:2.1,fn:()=>inspectHome('guitars')},
+ {id:'ch1Figures',label:'Examine the miniature figures',pos:new THREE.Vector3(164.85,0,-3.50),range:1.85,fn:()=>inspectHome('figures')},
+ {id:'ch1Window',label:'Look through the window',pos:new THREE.Vector3(156.95,0,-4.95),range:2.5,fn:()=>inspectHome('window')}
+);
+const ch1OriginalIntro=intro;
+intro=function(...args){
+ ch1InitAudio();ch1Ambient(true);ch1HidePanel();ch1Marks.clear();ch1WatchSequence=false;ch1TickStep=-1;ch1TravelPlayed=false;ch1WarpTo(0);
+ const result=ch1OriginalIntro(...args);
+ if(cinema){const previous=cinema.motion;cinema.motion=f=>{if(previous)previous(f);hero.userData.head.rotation.x=.014*Math.sin(f*23)}}
+ return result;
+};
+$('start').onclick=intro;
+const ch1OriginalDiscover=discoverHomeBox;
+discoverHomeBox=function(...args){
+ ch1HidePanel();const result=ch1OriginalDiscover(...args);
+ if(cinema){const previous=cinema.motion;let soundPlayed=false;
+  cinema.motion=f=>{if(previous)previous(f);hero.userData.spine.rotation.x=-.085*Math.sin(Math.PI*f);if(f>.68&&!soundPlayed){soundPlayed=true;ch1Wood()}}
+ }return result;
+};
+homeBoxTarget.fn=discoverHomeBox;
+const ch1OriginalOpen=openHomeBox;
+openHomeBox=function(...args){
+ const result=ch1OriginalOpen(...args);
+ if(cinema){const previous=cinema.motion;let latch=false;
+  cinema.motion=f=>{if(previous)previous(f);if(f>.23&&!latch){latch=true;ch1Wood();ch1Tick()}}
+ }return result;
+};
+const ch1OriginalTake=takeHomeWatch;
+takeHomeWatch=function(...args){
+ if(state!=='homePickup')return ch1OriginalTake(...args);
+ ch1InitAudio();ch1Tick();ch1TickStep=-1;ch1WatchSequence=true;ch1TravelPlayed=false;ch1OldExposure=renderer.toneMappingExposure;
+ const result=ch1OriginalTake(...args);
+ if(cinema){const previous=cinema.motion,finish=cinema.done;
+  cinema.done=()=>{ch1WarpTo(.18);if(finish)finish()};
+  cinema.motion=f=>{
+    if(previous)previous(f);
+    const force=Math.max(0,Math.min(1,(f-.48)/.51));
+    ch1WarpTo(force*.73);
+    const step=Math.floor(f*(3+force*19));
+    if(f>.35&&step>ch1TickStep){ch1TickStep=step;ch1Tick(force>.6)}
+    if(f>.77)renderer.toneMappingExposure=ch1OldExposure+.06*Math.sin(f*64)+force*.08;
+    if(f>.83)ch1TravelSound();
+  };
+ }return result;
+};
+const ch1OriginalCamera=updateCamera;
+updateCamera=function(dt){
+ const result=ch1OriginalCamera(dt);
+ if(ch1WatchSequence&&cinema){
+  const f=Math.min(1,cinema.elapsed/cinema.duration),force=Math.max(0,Math.min(1,(f-.73)/.27)),time=performance.now()*.001;
+  camera.position.x+=force*.016*Math.sin(time*42);camera.position.y+=force*.011*Math.sin(time*36);
+ }
+ return result;
+};
+const ch1OriginalTravel=travelToCave;
+travelToCave=function(...args){
+ ch1TravelSound();ch1WarpTo(1);ch1WatchSequence=false;ch1Ambient(false);
+ if(ch1OldExposure!==null){renderer.toneMappingExposure=ch1OldExposure;ch1OldExposure=null}
+ const result=ch1OriginalTravel(...args);setTimeout(()=>ch1WarpTo(0),730);return result;
+};
+console.info('TIME FRACTURE Chapter 1 overhaul installed: added interactive clues, sounds, character motion and watch distortion');
