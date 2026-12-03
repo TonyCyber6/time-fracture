@@ -1,0 +1,108 @@
+name: TIME FRACTURE visual playtest
+on:
+  push:
+    branches: [qa-visual-playtest]
+    paths: ['.github/workflows/time-fracture-visual-qa.yml', 'base.html', 'chapter1_plugin.js']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  playback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependencies
+        run: npm install --no-save playwright@1.57.0 three@0.149.0
+      - name: Play under-bed box animation and capture rendered frames
+        shell: bash
+        run: |
+          mkdir -p qa-frames
+          node <<'JS'
+          const fs=require('fs'),path=require('path');
+          const {chromium}=require('playwright');
+          (async()=>{
+            let errors=[],frames=[];
+            const base=fs.readFileSync('base.html','utf8');
+            const plugin=fs.readFileSync('chapter1_plugin.js','utf8');
+            const three=fs.readFileSync('node_modules/three/build/three.min.js','utf8');
+            const cdn='<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>';
+            const marker='finishUltraSetup();\n\nlet last=performance.now()';
+            if(!base.includes(cdn)||!base.includes(marker))throw Error('Game base markup changed. Update QA harness.');
+            const hook=String.raw\`
+              const qaCameraBefore=updateCamera;
+              window.__qa={
+                frozen:true,
+                start(){intro();this.frozen=true;return this.info()},
+                pickup(){homePhase='opening';boxFound=false;discoverHomeBox();this.frozen=true;return this.info()},
+                set(f){if(!cinema)return {error:'cinema missing',state};cinema.elapsed=cinema.duration*Math.min(.995,Math.max(0,f));qaCameraBefore(0);return this.info()},
+                toEnd(){if(!cinema)return {error:'cinema missing'};cinema.elapsed=cinema.duration;qaCameraBefore(0);return this.info()},
+                open(){openHomeBox();this.frozen=true;return this.info()},
+                info(){const v=new THREE.Vector3(),p=new THREE.Vector3();
+                 hero.updateMatrixWorld(true);woodenBox.updateMatrixWorld(true);
+                 return {state,homePhase,boxFound,cinema:cinema?{f:cinema.elapsed/cinema.duration,shots:cinema.shots.length,duration:cinema.duration}:null,
+                  box:woodenBox.getWorldPosition(v).toArray(),leftHand:hero.userData.hands[0].getWorldPosition(p).toArray(),
+                  rightHand:hero.userData.hands[1].getWorldPosition(new THREE.Vector3()).toArray(),
+                  pelvis:hero.position.toArray(),torso:hero.userData.spine.getWorldPosition(new THREE.Vector3()).toArray(),
+                  watchVisible:bedroomWatch.visible,lidAngle:lidPivot.rotation.x,camera:camera.position.toArray(),webgl:renderer.getContext()!==null};}
+              };
+              updateCamera=function(dt){return qaCameraBefore(window.__qa.frozen?0:dt)};
+            \`;
+            let html=base.replace(cdn,'<script>'+three+'</script>')
+              .replace(marker,'finishUltraSetup();\n'+plugin+'\n'+hook+'\nlet last=performance.now()');
+            fs.writeFileSync('qa-frames/test.html',html);
+            let browser;
+            try{
+              const binaries=['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/opt/google/chrome/chrome','/usr/bin/chromium'];
+              let chosen=binaries.find(x=>fs.existsSync(x));
+              browser=await chromium.launch({headless:true,executablePath:chosen, args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+              const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1});
+              page.on('pageerror',error=>errors.push('PAGE: '+String(error)));
+              page.on('console',msg=>{if(msg.type()==='error')errors.push('CONSOLE: '+msg.text())});
+              await page.goto('file://'+path.resolve('qa-frames/test.html'),{waitUntil:'domcontentloaded',timeout:90000});
+              await page.waitForTimeout(3500);
+              if(!await page.evaluate('typeof window.__qa!=="undefined"'))throw Error('QA injection did not load: '+JSON.stringify(errors));
+              console.log('GAME READY',JSON.stringify(await page.evaluate('__qa.start()')));
+              console.log('PICKUP START',JSON.stringify(await page.evaluate('__qa.pickup()')));
+              async function frame(group,i,f){
+                const info=await page.evaluate(f=>'__qa.set('+f+')',f);
+                await page.waitForTimeout(210);
+                await page.screenshot({path:'qa-frames/'+group+'_'+String(i).padStart(2,'0')+'.png',timeout:30000});
+                console.log(group,i,f,JSON.stringify(info));
+                frames.push({group,i,f,...info});
+              }
+              let i=0;for(const f of [.08,.20,.31,.39,.43,.49,.58,.68,.77,.86,.97])await frame('pickup',i++,f);
+              console.log('PICKUP END',JSON.stringify(await page.evaluate('__qa.toEnd()')));
+              console.log('OPEN START',JSON.stringify(await page.evaluate('__qa.open()')));
+              for(const f of [.07,.45,.94])await frame('opening_wide',i++,f);
+              console.log('CUT TO CLOSEUP',JSON.stringify(await page.evaluate('__qa.toEnd()')));
+              for(const f of [.05,.18,.31,.45,.58,.72,.93])await frame('opening_close',i++,f);
+              await page.screenshot({path:'qa-frames/final.png'});
+            } finally {
+              fs.writeFileSync('qa-frames/qa-report.json',JSON.stringify({frames,errors},null,2));
+              if(browser)await browser.close();
+              console.log('QA completed',frames.length,'frames. Browser errors:',JSON.stringify(errors));
+            }
+          })().catch(e=>{console.error('QA FAILED',e);process.exitCode=1});
+          JS
+      - name: Upload playable scene screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: time-fracture-visual-qa
+          path: qa-frames/*.png
+          if-no-files-found: warn
+      - name: Commit screenshots to isolated QA branch
+        if: always()
+        run: |
+          rm -f qa-frames/test.html
+          git config user.name "time-fracture-qa"
+          git config user.email "time-fracture-qa@users.noreply.github.com"
+          git add qa-frames/*.png qa-frames/qa-report.json || true
+          if ! git diff --cached --quiet; then
+            git commit -m "Save rendered Chapter 1 visual QA frames"
+            git push
+          fi
