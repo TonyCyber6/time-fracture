@@ -78,7 +78,8 @@
           "Wave"
         ],
         "current": "Idle",
-        "skinnedMeshes": 10
+        "skinnedMeshes": 13,
+        "jeansReady": true
       }
     },
     {
@@ -159,7 +160,8 @@
           "Wave"
         ],
         "current": "Idle",
-        "skinnedMeshes": 10
+        "skinnedMeshes": 13,
+        "jeansReady": true
       }
     },
     {
@@ -240,7 +242,8 @@
           "Wave"
         ],
         "current": "Idle",
-        "skinnedMeshes": 10
+        "skinnedMeshes": 13,
+        "jeansReady": true
       }
     },
     {
@@ -320,8 +323,9 @@
           "Walk",
           "Wave"
         ],
-        "current": "Idle",
-        "skinnedMeshes": 10
+        "current": "Interact",
+        "skinnedMeshes": 13,
+        "jeansReady": true
       }
     },
     {
@@ -401,8 +405,9 @@
           "Walk",
           "Wave"
         ],
-        "current": "Interact",
-        "skinnedMeshes": 10
+        "current": "Idle",
+        "skinnedMeshes": 13,
+        "jeansReady": true
       }
     },
     {
@@ -483,7 +488,8 @@
           "Wave"
         ],
         "current": "Idle",
-        "skinnedMeshes": 10
+        "skinnedMeshes": 13,
+        "jeansReady": true
       }
     },
     {
@@ -564,7 +570,8 @@
           "Wave"
         ],
         "current": "Idle",
-        "skinnedMeshes": 10
+        "skinnedMeshes": 13,
+        "jeansReady": true
       }
     },
     {
@@ -645,7 +652,8 @@
           "Wave"
         ],
         "current": "Idle",
-        "skinnedMeshes": 10
+        "skinnedMeshes": 13,
+        "jeansReady": true
       }
     },
     {
@@ -726,7 +734,8 @@
           "Wave"
         ],
         "current": "Idle",
-        "skinnedMeshes": 10
+        "skinnedMeshes": 13,
+        "jeansReady": true
       }
     },
     {
@@ -807,7 +816,8 @@
           "Wave"
         ],
         "current": "Idle",
-        "skinnedMeshes": 10
+        "skinnedMeshes": 13,
+        "jeansReady": true
       }
     }
   ],
