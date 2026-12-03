@@ -1,0 +1,85 @@
+name: Install rigged 3D protagonist asset
+on:
+  push:
+    branches: [qa-visual-playtest]
+    paths: ['.github/workflows/install-rigged-protagonist.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install loader build tools
+        run: npm install --no-save three@0.149.0 esbuild@0.25.0
+      - name: Download CC0 Quaternius Male/Casual_Hoodie character
+        run: |
+          mkdir -p assets/characters
+          curl --fail --location --retry 3 --silent --show-error \
+            "https://raw.githubusercontent.com/LuanDucate/Ducz.CharacterCreator/main/public/models/Male/Casual_Hoodie.glb" \
+            --output assets/characters/casual_hoodie.glb
+          python3 - <<'PY'
+          import struct
+          d=open('assets/characters/casual_hoodie.glb','rb').read()
+          assert len(d)>50000 and d[:4]==b'glTF'
+          assert struct.unpack_from('<I',d,8)[0]==len(d)
+          print('Validated GLB:',len(d),'bytes')
+          PY
+      - name: Build Three.js GLTFLoader using existing global THREE
+        run: |
+          node <<'JS'
+          const fs=require('fs'), path=require('path'), esbuild=require('esbuild');
+          const root='node_modules/three/examples/jsm/';
+          const sources=[root+'loaders/GLTFLoader.js',root+'utils/BufferGeometryUtils.js'];
+          const names=new Set();
+          for(const filename of sources){
+            const s=fs.readFileSync(filename,'utf8');
+            const re=/import\s*\{([^}]+)\}\s*from\s*['"]three['"]/g;
+            for(const match of s.matchAll(re)) for(const part of match[1].split(',')){
+              const name=part.trim().split(/\s+as\s+/)[0];
+              if(name)names.add(name);
+            }
+          }
+          fs.writeFileSync('assets/characters/three-shim.js',
+            [...names].map(n=>'export const '+n+' = globalThis.THREE.'+n+';').join('\n'));
+          esbuild.buildSync({
+            entryPoints:[root+'loaders/GLTFLoader.js'],
+            outfile:'assets/characters/gltf_loader.js',
+            bundle:true,format:'iife',globalName:'TFGLTF',
+            alias:{three:path.resolve('assets/characters/three-shim.js')},
+            target:['es2020'],minify:true
+          });
+          const built=fs.readFileSync('assets/characters/gltf_loader.js','utf8');
+          if(!built.includes('TFGLTF'))throw Error('GLTFLoader bundle not created');
+          console.log('Custom loader:',built.length,'bytes',names.size,'THREE globals');
+          JS
+      - name: Add asset attribution and self-contained loader
+        run: |
+          cat > assets/characters/README.md <<'TXT'
+          # TIME FRACTURE rigged protagonist
+          Character: Casual_Hoodie, Ultimate Modular Men Pack by Quaternius.
+          License: CC0 1.0 Universal (public domain dedication).
+          Origin: https://quaternius.com/packs/ultimatemodularcharacters.html
+          The GLB was obtained from https://github.com/LuanDucate/Ducz.CharacterCreator
+          The JavaScript GLTFLoader is built from Three.js r149 (MIT) and uses
+          the game's global THREE instance rather than loading a second copy.
+          The GLB contains Idle, Walk, Run, Interact, and other rig animations.
+          TXT
+      - name: Commit model and loader to QA branch
+        run: |
+          git config user.name "time-fracture-qa"
+          git config user.email "time-fracture-qa@users.noreply.github.com"
+          git add assets/characters/
+          git commit -m "Install licensed CC0 rigged hoodie protagonist and browser loader"
+          git push
+      - name: Publish ready asset for local QA
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tf-rigged-hero-assets
+          path: assets/characters/
