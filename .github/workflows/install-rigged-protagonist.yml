@@ -23,11 +23,16 @@ jobs:
           curl --fail --location --retry 3 --silent --show-error \
             "https://raw.githubusercontent.com/LuanDucate/Ducz.CharacterCreator/main/public/models/Male/Casual_Hoodie.glb" \
             --output assets/characters/casual_hoodie.glb
+          curl --fail --location --retry 3 --silent --show-error \
+            "https://raw.githubusercontent.com/LuanDucate/Ducz.CharacterCreator/main/public/models/Male/Casual_2.glb" \
+            --output assets/characters/casual_2.glb
           python3 - <<'PY'
           import struct
           d=open('assets/characters/casual_hoodie.glb','rb').read()
           assert len(d)>50000 and d[:4]==b'glTF'
           assert struct.unpack_from('<I',d,8)[0]==len(d)
+          p=open('assets/characters/casual_2.glb','rb').read()
+          assert p[:4]==b'glTF' and struct.unpack_from('<I',p,8)[0]==len(p)
           print('Validated GLB:',len(d),'bytes')
           PY
       - name: Build Three.js GLTFLoader using existing global THREE
@@ -68,7 +73,7 @@ jobs:
           The GLB was obtained from https://github.com/LuanDucate/Ducz.CharacterCreator
           The JavaScript GLTFLoader is built from Three.js r149 (MIT) and uses
           the game's global THREE instance rather than loading a second copy.
-          The GLB contains Idle, Walk, Run, Interact, and other rig animations.
+          The GLBs contain Idle, Walk, Run, Interact, and other rig animations.\n          Casual_2 legs and shoes are mixed with the Casual_Hoodie upper body.
           TXT
       - name: Commit model and loader to QA branch
         run: |
