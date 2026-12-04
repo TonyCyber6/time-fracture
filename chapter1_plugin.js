@@ -2031,19 +2031,22 @@ function tfCaveClearArrival(){
  if(tfCaveIdleAction){tfCaveIdleAction.paused=false;tfImportedHero.mixer.stopAllAction();tfImportedHero.current='';}
  tfCaveIdleAction=null;tfCaveNeutralBones=null;tfCaveArrival=null;
 }
+// Cave recovery is authored from a clean neutral skeleton each frame.
+// The cave floor is -0.10; pelvis and both ankle targets are world-space.
 function tfCaveSeatedPose(f){
- const gather=soft((f-.42)/.20),rise=soft((f-.61)/.30);
+ const gather=soft((f-.43)/.20),rise=soft((f-.64)/.31);
  const down=1-rise;
- const lean=down*(.14+.48*gather);
+ const lean=down*(.12+.60*gather);
+ const floorY=-.10;
  hero.position.copy(tfCaveSpawn);
  hero.rotation.set(0,tfCaveFacing,0);
  resetActing(hero);
  if(!tfImportedHero.ready){
   blendPose(hero,'sit','brace',gather);
-  if(f>.61)blendPose(hero,'brace','stand',rise);
-  hero.position.y=-.70*down;
-  hero.userData.head.rotation.x=.19*down;
-  hero.userData.head.rotation.y=.27*Math.sin(f*8)*down;
+  if(f>.64)blendPose(hero,'brace','stand',rise);
+  hero.position.y=-.92*down+floorY;
+  hero.userData.head.rotation.x=.12*down;
+  hero.userData.head.rotation.y=.18*Math.sin(f*8)*down;
   return;
  }
  tfCaveSampleNeutral();
@@ -2053,35 +2056,53 @@ function tfCaveSeatedPose(f){
  const hip=tfGetImportedBone('Hips')||tfGetImportedBone('Pelvis');
  if(!hip)return;
  const standing=hip.getWorldPosition(new THREE.Vector3());
- const feet=['L','R'].map(side=>({side,b:tfGetImportedBone('Foot.'+side)})).filter(o=>o.b).map(o=>({side:o.side,p:o.b.getWorldPosition(new THREE.Vector3())}));
- // Buttocks just above the cave floor. Draw the feet in while seated,
- // then keep both ankles fixed as the body rises above them.
- const seated=standing.clone().addScaledVector(tfCaveForward,-.29*(1-gather)-.10*gather);
- seated.y=Math.min(standing.y-.15,.23+.22*gather);
+ const feet=['L','R'].map(side=>({side,b:tfGetImportedBone('Foot.'+side)})).filter(o=>o.b).map(o=>({side:o.side,p:o.b.getWorldPosition(new THREE.Vector3()),q:o.b.getWorldQuaternion(new THREE.Quaternion())}));
+ // Start with the pelvis just above the floor rather than a chair-height pose.
+ // Pull the feet inward, then transfer weight forward before standing.
+ const seated=standing.clone().addScaledVector(tfCaveForward,-.22*(1-gather)+.02*gather);
+ seated.y=floorY+.135+.09*gather;
+ standing.y+=floorY;
  const hipGoal=seated.lerp(standing,rise);
  hero.position.add(hipGoal.clone().sub(hip.getWorldPosition(new THREE.Vector3())));
  hero.updateMatrixWorld(true);
  if(down>.001){
-  for(const {side,p} of feet){
+  for(const {side,p,q} of feet){
    const sign=side==='L'?1:-1;
-   const goal=p.clone().addScaledVector(tfCaveForward,(.49+.09*sign)*(1-gather));
-   tfExitPlant(side,goal,tfCaveForward);
+   const goal=p.clone().addScaledVector(tfCaveForward,(.49+.055*sign)*(1-gather)+.09*gather);
+   goal.lerp(p,rise);
+   goal.y=p.y+floorY;
+   // An upward/forward knee pole prevents the knees from folding below the floor.
+   const pole=tfCaveForward.clone().multiplyScalar(.45).add(new THREE.Vector3(0,1,0)).normalize();
+   tfExitPlant(side,goal,pole);
+   const foot=tfGetImportedBone('Foot.'+side);
+   if(foot){
+    const parentQ=foot.parent.getWorldQuaternion(new THREE.Quaternion());
+    foot.quaternion.copy(parentQ.invert().multiply(q));
+   }
   }
   tfActAim('Abdomen','Torso',tfActDir(0,1,lean));
   tfActAim('Torso','Chest',tfActDir(0,1,lean*.55));
-  const scan=Math.sin(f*9)*.22*down;
-  tfActAim('Neck','Head',tfActDir(scan,1,.26*down));
-  tfActArms(.12);
-  // A dazed hand rises to the temple, then drops before the stand.
-  const handUp=soft((f-.04)/.10)*(1-soft((f-.35)/.12));
-  const head=tfGetImportedBone('Head'),wrist=tfGetImportedBone('Wrist.R');
-  if(head&&wrist&&handUp>.001){
-   const target=head.getWorldPosition(new THREE.Vector3()).add(tfActDir(-.88,.12,.16).multiplyScalar(.15));
-   const grip=wrist.getWorldPosition(new THREE.Vector3()).lerp(target,handUp);
-   tfRigArmToTarget(tfGetImportedBone('UpperArm.R'),tfGetImportedBone('LowerArm.R'),wrist,grip,-1);
+  const scan=Math.sin(f*8)*.18*down;
+  tfActAim('Neck','Head',tfActDir(scan,1,.13*down));
+  tfActArms(.10);
+  // Relax both arms forward over the knees, never hanging through the ground.
+  for(const [side,sign] of [['L',1],['R',-1]]){
+   tfActAim('UpperArm.'+side,'LowerArm.'+side,tfActDir(sign*.16,-1,.65*down));
+   tfActAim('LowerArm.'+side,'Wrist.'+side,tfActDir(sign*.035,-1+.68*down,.10+.84*down));
   }
-  // Other arm reaches slightly forward during the effort of standing.
-  tfActAim('UpperArm.L','LowerArm.L',tfActDir(.16,-1,.30*gather*down));
+  // Blend between two fixed joint poses. No wrist IK, no changing elbow pole,
+  // and no forced wrist rotation near the face (the source of the twisting).
+  const handUp=soft((f-.07)/.14)*(1-soft((f-.32)/.13));
+  const upper=tfGetImportedBone('UpperArm.R'),lower=tfGetImportedBone('LowerArm.R');
+  if(upper&&lower&&handUp>.001){
+   const upperRest=upper.quaternion.clone(),lowerRest=lower.quaternion.clone();
+   tfActAim('UpperArm.R','LowerArm.R',tfActDir(-.70,.15,.58));
+   tfActAim('LowerArm.R','Wrist.R',tfActDir(.48,.87,-.10));
+   const upperRaised=upper.quaternion.clone(),lowerRaised=lower.quaternion.clone();
+   upper.quaternion.copy(upperRest).slerp(upperRaised,handUp);
+   lower.quaternion.copy(lowerRest).slerp(lowerRaised,handUp);
+   hero.updateMatrixWorld(true);
+  }
  }
  hero.updateMatrixWorld(true);
 }
