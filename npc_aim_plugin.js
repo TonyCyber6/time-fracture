@@ -69,6 +69,41 @@
     if(c.kind==='scholar')scholarBook.position.set(-.38,h*.46,-.32);
     if(c.kind==='guard')guardSpear.position.y=1.48;
   }
+  // Use the imported rig's real wrist as the grip, and join shaft and point
+  // into a single rigid prop. No separate spearhead or root-space floating pole.
+  function buildHeldSpear(c,model){
+    if(c.kind!=='hunter'&&c.kind!=='guard')return null;
+    const bones={};model.traverse(o=>{if(o.isBone)bones[o.name.replace(/[^a-z0-9]/gi,'').toLowerCase()]=o;});
+    const wrist=bones.wristr||bones.righthand||bones.handr;
+    const forearm=bones.lowerarmr||bones.rightforearm||bones.forearmr;
+    if(!wrist){console.warn('Spear wrist unavailable',c.id);return null;}
+    const shaft=c.kind==='hunter'?spear:guardSpear;
+    const point=c.kind==='hunter'?spearhead:guardPoint;
+    const group=new THREE.Group();group.name='TF_HeldSpear_'+c.id;c.actor.add(group);
+    group.add(shaft,point);
+    shaft.rotation.set(0,0,0);shaft.scale.set(1,2.25/2.9,1);
+    shaft.position.set(0,.17,0);
+    point.rotation.set(0,0,0);point.position.set(0,.17+1.125+(c.kind==='hunter'?.46:.38)/2-.025,0);
+    shaft.visible=point.visible=true;
+    // A lash collar overlaps both meshes to make the join read as one weapon.
+    const collar=new THREE.Mesh(new THREE.CylinderGeometry(.057,.057,.11,10),new THREE.MeshStandardMaterial({color:0x503c29,roughness:.94}));
+    collar.position.y=.17+1.125-.035;group.add(collar);collar.castShadow=true;
+    return {group,wrist,forearm};
+  }
+  const spearGripWorld=new THREE.Vector3(),spearElbowWorld=new THREE.Vector3();
+  function updateHeldSpear(n){
+    const held=n.heldSpear;if(!held)return;
+    n.c.actor.updateWorldMatrix(true,true);
+    held.wrist.getWorldPosition(spearGripWorld);
+    if(held.forearm){
+      held.forearm.getWorldPosition(spearElbowWorld);
+      spearElbowWorld.subVectors(spearGripWorld,spearElbowWorld).normalize();
+      spearGripWorld.addScaledVector(spearElbowWorld,.085);
+    }
+    held.group.position.copy(n.c.actor.worldToLocal(spearGripWorld));
+    // Upright staff at the palm; slight outward lean, not the old detached offset.
+    held.group.rotation.set(0,0,-.045);
+  }
   function installCastModel(gltf,c){
     const model=gltf.scene;
     const bounds=new THREE.Box3().setFromObject(model);
@@ -92,7 +127,8 @@
     for(const clip of gltf.animations)actions[clip.name]=mixer.clipAction(clip);
     const idle=actions.Idle||Object.values(actions)[0];
     if(idle)idle.play();
-    npcState.push({c,model,mixer,actions,current:idle,last:c.actor.position.clone(),wasVisible:false});
+    const n={c,model,mixer,actions,current:idle,last:c.actor.position.clone(),wasVisible:false,heldSpear:buildHeldSpear(c,model)};
+    npcState.push(n);mixer.update(0);updateHeldSpear(n);
   }
   function castLoad(tries=0){
     if(typeof TFGLTF==='undefined'||!TFGLTF.GLTFLoader){
@@ -230,12 +266,13 @@
     if(!e.repeat)tfFpsInteract();
   },true);
   const style=document.createElement('style');
-  style.textContent='#tfFpsDot.tfAimReady{background:#b9ffcc;border-color:#b9ffcc;box-shadow:0 0 0 2px #08111bc9,0 0 9px #9bf9b5}';
+  style.textContent='#caveProgress,#objective{display:none!important} #tfFpsDot.tfAimReady{background:#b9ffcc;border-color:#b9ffcc;box-shadow:0 0 0 2px #08111bc9,0 0 9px #9bf9b5}';
   document.head.appendChild(style);
   const oldUpdate=update;
   update=function(dt,t,cinematicDt=dt){
     updateCast(cinematicDt);
     const result=oldUpdate(dt,t,cinematicDt);
+    for(const n of npcState)if(n.heldSpear&&tfFpsVisibleObject(n.c.actor))updateHeldSpear(n);
     if(tfFpsExploring()&&tfFpsDesktop){
       if(!update._lastAim||performance.now()-update._lastAim>75){update._lastAim=performance.now();refreshActions();}
       const hint=$('hint');
