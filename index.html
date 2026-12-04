@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>TIME FRACTURE · Loading</title><style>html,body{height:100%;margin:0;background:#080d15;color:#e3e9ea;font-family:Arial,sans-serif;display:grid;place-items:center}#status{padding:30px;max-width:560px;text-align:center;line-height:1.7}h1{font-weight:400;letter-spacing:.15em}p{color:#b5cbcf}</style></head><body><main id="status"><h1>TIME FRACTURE</h1><p>Opening the cinematic adventure…</p></main><script>
 (async function(){
- const [base,upgrade]=await Promise.all([fetch('./base.html'),fetch('./chapter1_plugin.js?v=stone-age-seated-20261204',{cache:'no-cache'})]);
+ const [base,upgrade]=await Promise.all([fetch('./base.html',{cache:'no-cache'}),fetch('./chapter1_plugin.js?v=stone-age-explicit-v2-20261204',{cache:'no-cache'})]);
  if(!base.ok||!upgrade.ok)throw Error('Game files unavailable. Reload to try again.');
  const [html,patch]=await Promise.all([base.text(),upgrade.text()]);
  const marker='finishUltraSetup();\n\nlet last=performance.now()';
  if(!html.includes(marker))throw Error('The game version does not match this upgrade.');
- const upgraded=html.replace(marker,'finishUltraSetup();\n'+patch+'\nlet last=performance.now()');
+ const upgraded=html.replace(marker,()=> 'finishUltraSetup();\n'+patch+'\nlet last=performance.now()');
  document.open();document.write(upgraded);document.close();
 })().catch(e=>{document.getElementById('status').innerHTML='<h1>TIME FRACTURE</h1><p>Unable to load the game. Reload this page or try Chrome or Edge.</p><p style="font-size:12px"></p>';document.querySelector('#status p:last-child').textContent=e.message});
 </script></body></html>
