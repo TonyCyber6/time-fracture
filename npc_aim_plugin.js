@@ -498,7 +498,7 @@
   function updateReconstruction(){
     const cave=document.body.classList.contains('in-cave'),medieval=document.body.classList.contains('in-medieval'),war=document.body.classList.contains('in-war'),future=document.body.classList.contains('in-future');
     if(!(cave||medieval||war||future)){reconstruction.style.display='none';futureFragment.visible=false;return;}
-    const count=cave?(solved&&!relic.visible?1:0):medieval?(storageSolved&&!medievalFragment.visible?2:1):war?(warFragmentTaken?3:2):(futureCoreSolved&&state!=='film'&&state!=='dialog'?4:3);
+    const count=cave?(solved&&!relic.visible?1:0):medieval?(storageSolved&&!medievalFragment.visible?2:1):war?(warFragmentTaken?3:2):(futureCoreSolved&&(futureEndingStarted||state==='futureExplore'||state==='paused'||shownCount===4)?4:3);
     reconstruction.style.display='inline-block';drawReconstruction(count);
     const status=$('watchstatus');const label=count===0?'— missing':count===4?'— complete':'— '+count+'/4 pieces';
     if(status.textContent!==label)status.textContent=label;
