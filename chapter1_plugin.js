@@ -1979,3 +1979,102 @@ intro=function(...args){
 };
 $('start').onclick=intro;
 console.info('TIME FRACTURE: side-wall palm contact and skeletal pocket-watch grip');
+
+
+// Stone Age arrival: grounded pocket watch and an actual skeletal walking shot.
+// Keep the original watch group and interaction target so the puzzle still works.
+const tfCaveWatchSize=.20;
+function tfCaveGroundWatch(){
+ watchGroup.scale.setScalar(tfCaveWatchSize);
+ // The cave floor is at y=-.10; the cylinder's rear face is .075 deep.
+ watchGroup.position.set(1,-.10+.075*tfCaveWatchSize+.006,4);
+ watchGroup.rotation.set(-Math.PI/2,0,0);
+}
+tfCaveGroundWatch();
+// Add a small brass winding crown and ring to the existing watch.
+const tfCaveCrown=new THREE.Mesh(new THREE.CylinderGeometry(.078,.078,.10,16),antique);
+tfCaveCrown.position.set(0,.51,0);watchGroup.add(tfCaveCrown);
+const tfCaveLoop=new THREE.Mesh(new THREE.TorusGeometry(.085,.025,8,24),antique);
+tfCaveLoop.position.set(0,.65,0);watchGroup.add(tfCaveLoop);
+for(const o of [tfCaveCrown,tfCaveLoop]){
+ o.castShadow=true;o.userData.action='watch';clickable.push(o);
+}
+let tfCaveArrival=null;
+const tfCaveWalkFrom=new THREE.Vector3(-.25,0,7.20);
+const tfCaveWalkTo=new THREE.Vector3(.70,0,4.92);
+const tfCaveWalkHeading=Math.atan2(tfCaveWalkTo.x-tfCaveWalkFrom.x,tfCaveWalkTo.z-tfCaveWalkFrom.z);
+const tfCaveWatchHeading=Math.atan2(1-tfCaveWalkTo.x,4-tfCaveWalkTo.z);
+const tfCaveArrivalFilm=film;
+film=function(shots,duration,done,motion){
+ if(!document.body.classList.contains('in-cave')||Math.abs(duration-6.5)>.01)
+  return tfCaveArrivalFilm(shots,duration,done,motion);
+ tfCaveGroundWatch();
+ hero.visible=true;
+ hero.position.copy(tfCaveWalkFrom);hero.rotation.set(0,tfCaveWalkHeading,0);
+ resetActing(hero);
+ if(tfImportedHero.ready&&tfHumanModelRestOffset!==null)
+  tfImportedHero.visual.position.y=tfHumanModelRestOffset;
+ const arrival={progress:0,finished:false};
+ tfCaveArrival=arrival;
+ return tfCaveArrivalFilm([
+  pose(4.65,3.35,9.10,.10,1.15,6.05),
+  pose(3.30,2.30,7.12,.38,1.06,5.62),
+  pose(2.75,1.85,5.85,.85,.85,4.70)
+ ],6.5,()=>{
+  arrival.finished=true;arrival.progress=1;
+  hero.position.copy(tfCaveWalkTo);hero.rotation.set(0,tfCaveWatchHeading,0);
+  if(done)done();
+ },f=>{
+  arrival.progress=f;
+  const p=Math.max(0,Math.min(1,(f-.10)/.73));
+  // Mostly constant walking speed, with gentle acceleration/deceleration.
+  const ramp=.12;
+  const q=p<ramp?p*p/(2*ramp*(1-ramp)):
+    p>1-ramp?1-(1-p)*(1-p)/(2*ramp*(1-ramp)):
+    (p-ramp*.5)/(1-ramp);
+  hero.position.copy(tfCaveWalkFrom).lerp(tfCaveWalkTo,q);
+  hero.rotation.set(0,tfCaveWalkHeading+(tfCaveWatchHeading-tfCaveWalkHeading)*soft((f-.80)/.18),0);
+  if(!tfImportedHero.ready){
+   if(f>.10&&f<.83)actWalking(hero,(f-.10)*6.5,1);
+   else resetActing(hero);
+  }
+ });
+};
+const tfCavePreviousHeroUpdate=tfHeroUpdate;
+tfHeroUpdate=function(dt){
+ const inArrival=tfCaveArrival&&document.body.classList.contains('in-cave')&&hero.visible&&
+  (cinema&&!tfCaveArrival.finished||state==='dialog'&&tfCaveArrival.finished);
+ if(!inArrival||!tfImportedHero.ready){
+  if(tfCaveArrival&&(!hero.visible||!document.body.classList.contains('in-cave')))tfCaveArrival=null;
+  return tfCavePreviousHeroUpdate(dt);
+ }
+ const f=tfCaveArrival.progress;
+ const walking=!tfCaveArrival.finished&&f>=.095&&f<.83;
+ const actions=tfImportedHero.actions;
+ const names=Object.keys(actions);
+ const walk=names.find(n=>/^walk$/i.test(n))||names.find(n=>/walk/i.test(n));
+ const idle=actions.Idle_Neutral?'Idle_Neutral':actions.Idle?'Idle':names.find(n=>/idle/i.test(n));
+ const name=walking&&walk?walk:idle;
+ if(name)tfHeroPlayAction(name,.14);
+ if(walk&&actions[walk])actions[walk].setEffectiveTimeScale(.72);
+ tfImportedHero.mixer.update(Math.min(.060,Math.max(0,dt)));
+};
+const tfCavePreviousRender=tfRigOnRender;
+tfRigOnRender=function(){
+ tfCavePreviousRender();
+ if(document.body.classList.contains('in-cave')){
+  // The base game applies a display wobble each frame; keep the dropped watch flat.
+  tfCaveGroundWatch();
+  if(tfCaveArrival&&tfCaveArrival.finished&&state==='dialog'&&hero.visible&&tfImportedHero.ready)
+   tfActAim('Neck','Head',new THREE.Vector3(.08,.97,-.18));
+ }
+};
+const tfCavePreviousExplore=enterExplore;
+enterExplore=function(...args){
+ tfCaveArrival=null;
+ return tfCavePreviousExplore(...args);
+};
+const tfCavePreviousIntro=intro;
+intro=function(...args){tfCaveArrival=null;return tfCavePreviousIntro(...args);};
+$('start').onclick=intro;
+console.info('TIME FRACTURE: Stone Age walking arrival and grounded pocket watch');
