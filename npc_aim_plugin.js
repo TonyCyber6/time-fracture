@@ -100,11 +100,19 @@
     tfBoneDelta(b,from,desired.clone());b.updateWorldMatrix(true,true);
   }
   function restoreGrip(n){
-    if(n.heldSpear)for(const [b,q] of n.heldSpear.rest)b.quaternion.copy(q);
+    // Fixed carry pose is applied after the mixer; do not reset it before animation.
   }
   function updateHeldSpear(n){
     const h=n.heldSpear;if(!h)return;
     const a=n.c.actor, w=h.wrist, b=h.bones;
+    // Solve the carry pose once from the initial neutral skeleton. Animation
+    // never drives the held arm or fingers afterwards, and the spear is rigid
+    // in wrist-local coordinates. No iterative IK on a live animated hand.
+    if(h.fixedGrip){
+      for(const [bone,q] of h.fixedGrip)bone.quaternion.copy(q);
+      a.updateWorldMatrix(true,true);
+      return;
+    }
     a.updateWorldMatrix(true,true);
     if(h.upper&&h.forearm){
       // Bend the actual arm into a stable carrying pose; keep the other arm animated.
@@ -172,6 +180,9 @@
     }
     h.group.position.copy(a.worldToLocal(grip));
     h.group.rotation.set(0,0,0);
+    a.updateWorldMatrix(true,true);
+    w.attach(h.group);
+    h.fixedGrip=h.rest.map(([bone])=>[bone,bone.quaternion.clone()]);
   }
   function installCastModel(gltf,c){
     const model=gltf.scene;
@@ -256,11 +267,11 @@
     watchCase:[0,.75,0,.74,.6,.52],echo:[0,1.6,0,.8,1.5,.8],
     optics:[0,1.5,0,1.2,.9,.65],synchronizer:[0,1.15,0,1.15,.8,.6],
     watchgate:[0,1.15,0,.85,1.15,.85],warExit:[0,1.15,0,.85,1.15,.85],
-    futureExit:[0,.22,0,1.15,.32,1.15],fracture:[0,2.3,.95,1.45,2.3,.8]
+    futureExit:[0,.22,0,1.15,.32,1.15],fracture:[0,1.95,.7,1.55,1.85,.45]
   };
-  const fracture={id:'fracture',label:'Approach time fracture',pos:new THREE.Vector3(0,0,10.5),range:4,fn:()=>escapeChoice()};
+  const fracture={id:'fracture',label:'Approach time fracture',pos:new THREE.Vector3(0,0,7.5),range:3.4,fn:()=>escapeChoice()};
   function aimTargets(){
-    const targets=activeTargets();
+    const targets=activeTargets().filter(t=>t.id!=='watch');
     return state==='explore'&&solved?targets.concat(fracture):targets;
   }
   function aimProxy(t){
@@ -394,45 +405,112 @@
     }
   };
 
-  // Replace the abstract diamond and ring with a broken sector of the
-  // original brass watch: curved case, ivory dial, marks, and exposed gear.
-  relicBody.visible=false;relicFrame.visible=false;
+  // The original watch disappears at the first fracture. Reconstruct it from
+  // four complementary brass-and-ivory sectors, each found in a different era.
+  watchGroup.visible=false;
+  const groundWatchTarget=caveTargets.findIndex(t=>t.id==='watch');
+  if(groundWatchTarget>=0)caveTargets.splice(groundWatchTarget,1);
+  const priorSetWorld=setWorld;
+  setWorld=function(...args){const result=priorSetWorld(...args);watchGroup.visible=false;return result;};
+  rift.position.set(0,1.95,8.2);
+  rescueRocks.position.z=7.5;
+  portalSurface.material.opacity=.63;
   const brass=antique.clone(),ivory=watchDial.material.clone();
   const dark=new THREE.MeshStandardMaterial({color:0x443a2c,roughness:.65,metalness:.35});
   const edgeMat=new THREE.MeshStandardMaterial({color:0x73552b,roughness:.62,metalness:.68});
-  const rOuter=.275, rInner=.225, a0=-.63,a1=1.78;
-  function shardShape(radius){
-    const sh=new THREE.Shape();sh.moveTo(Math.cos(a0)*radius,Math.sin(a0)*radius);
-    sh.absarc(0,0,radius,a0,a1,false);
-    sh.lineTo(-.055,.114);sh.lineTo(.014,.074);sh.lineTo(-.018,.025);
-    sh.lineTo(.074,-.026);sh.lineTo(.042,-.081);sh.lineTo(.123,-.097);
+  const quarterAngles=[Math.PI/2,0,-Math.PI/2,-Math.PI];
+  // Shared jagged seams: successive sectors form the same circular watch.
+  function seam(a,r){
+    return [[0,0],[.20,.012],[.39,-.021],[.57,.017],[.76,-.012],[1,0]].map(([k,d])=>V(Math.cos(a)*r*k-Math.sin(a)*d,Math.sin(a)*r*k+Math.cos(a)*d,0));
+  }
+  function sectorShape(index,r){
+    const hi=quarterAngles[index],lo=hi-Math.PI/2,sh=new THREE.Shape();
+    const low=seam(lo,r),high=seam(hi,r);
+    sh.moveTo(0,0);low.slice(1).forEach(p=>sh.lineTo(p.x,p.y));
+    sh.absarc(0,0,r,lo,hi,false);
+    high.slice(0,-1).reverse().forEach(p=>sh.lineTo(p.x,p.y));
     sh.closePath();return sh;
   }
-  function shardMesh(shape,depth,mat,z){
-    const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:36}),mat);
-    mesh.position.z=z;mesh.castShadow=true;relic.add(mesh);return mesh;
+  function makeSector(parent,index){
+    const g=new THREE.Group();parent.add(g);
+    function part(shape,depth,mat,z){
+      const m=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:32}),mat);
+      m.position.z=z;m.castShadow=true;g.add(m);return m;
+    }
+    part(sectorShape(index,.275),.047,brass,-.033);
+    part(sectorShape(index,.231),.014,ivory,.015);
+    const hi=quarterAngles[index],lo=hi-Math.PI/2;
+    const rim=new THREE.Shape();
+    rim.moveTo(.275*Math.cos(lo),.275*Math.sin(lo));rim.absarc(0,0,.275,lo,hi,false);
+    rim.lineTo(.238*Math.cos(hi),.238*Math.sin(hi));rim.absarc(0,0,.238,hi,lo,true);rim.closePath();
+    part(rim,.018,edgeMat,.014);
+    for(let i=1;i<=3;i++){
+      const a=lo+(i-.5)*Math.PI/6;
+      const mark=new THREE.Mesh(new THREE.BoxGeometry(.012,.035,.009),dark);
+      mark.position.set(.197*Math.cos(a),.197*Math.sin(a),.035);mark.rotation.z=a-Math.PI/2;g.add(mark);
+    }
+    if(index===0){
+      const crown=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.06,16),brass);crown.position.set(0,.294,0);g.add(crown);
+      const loop=new THREE.Mesh(new THREE.TorusGeometry(.052,.014,8,24),brass);loop.position.set(0,.354,0);g.add(loop);
+    }
+    if(index===2){
+      const pin=new THREE.Mesh(new THREE.SphereGeometry(.025,12,8),edgeMat);pin.position.z=.045;g.add(pin);
+      const hand=new THREE.Mesh(new THREE.BoxGeometry(.014,.145,.012),dark);hand.position.set(-.061,-.044,.043);hand.rotation.z=-.95;g.add(hand);
+    }
+    return g;
   }
-  shardMesh(shardShape(rOuter),.045,brass,-.036);
-  shardMesh(shardShape(rInner),.012,ivory,.010);
-  const rimShape=new THREE.Shape();
-  rimShape.moveTo(rOuter*Math.cos(a0),rOuter*Math.sin(a0));rimShape.absarc(0,0,rOuter,a0,a1,false);
-  rimShape.lineTo(rInner*Math.cos(a1),rInner*Math.sin(a1));rimShape.absarc(0,0,rInner,a1,a0,true);rimShape.closePath();
-  shardMesh(rimShape,.018,edgeMat,.013);
-  for(let i=0;i<12;i++){
-    const ang=Math.PI/2-i*Math.PI/6;if(ang<a0+.08||ang>a1-.08)continue;
-    const mark=new THREE.Mesh(new THREE.BoxGeometry(.012,.035,.009),dark);
-    mark.position.set(.190*Math.cos(ang),.190*Math.sin(ang),.029);mark.rotation.z=ang-Math.PI/2;relic.add(mark);
+  relicBody.visible=false;relicFrame.visible=false;
+  makeSector(relic,0);relic.scale.setScalar(1.28);
+  for(const child of medievalFragment.children)if(child.isMesh)child.visible=false;
+  makeSector(medievalFragment,1);
+  for(const child of warPiece.children)if(child.isMesh)child.visible=false;
+  makeSector(warPiece,2);
+  const futureFragment=new THREE.Group();
+  futureFragment.position.set(9.25,2.0,-29.6);futureFragment.scale.setScalar(1.25);
+  futurePreview.add(futureFragment);makeSector(futureFragment,3);futureFragment.visible=false;
+  // Watch inventory is a small, non-interactive reconstruction graphic in the
+  // existing watch status area. It shows only collected pieces, not puzzle hints.
+  const watchHud=$('watch');
+  const reconstruction=document.createElement('canvas');
+  reconstruction.width=120;reconstruction.height=120;
+  reconstruction.style.cssText='width:47px;height:47px;vertical-align:middle;margin-right:7px;display:none';
+  watchHud.insertBefore(reconstruction,watchHud.firstChild);
+  const ctx=reconstruction.getContext('2d');
+  let shownCount=-1;
+  function drawReconstruction(count){
+    if(count===shownCount)return;
+    shownCount=count;ctx.clearRect(0,0,120,120);
+    ctx.save();ctx.translate(60,65);
+    ctx.strokeStyle='#9d978b88';ctx.lineWidth=2;ctx.setLineDash([3,4]);
+    ctx.beginPath();ctx.arc(0,0,42,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+    for(let i=0;i<count;i++){
+      const lo=-quarterAngles[i],hi=lo+Math.PI/2;
+      ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,42,lo,hi);ctx.closePath();ctx.fillStyle='#ba9658';ctx.fill();
+      ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,34,lo,hi);ctx.closePath();ctx.fillStyle='#e4d4a9';ctx.fill();
+      ctx.strokeStyle='#59452e';ctx.lineWidth=1.2;ctx.stroke();
+      for(let j=0;j<3;j++){const a=lo+(j+.5)*Math.PI/6;ctx.beginPath();ctx.moveTo(Math.cos(a)*27,Math.sin(a)*27);ctx.lineTo(Math.cos(a)*32,Math.sin(a)*32);ctx.stroke();}
+    }
+    if(count){ctx.fillStyle='#bd9d61';ctx.fillRect(-6,-48,12,7);ctx.strokeStyle='#bd9d61';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-53,6,0,Math.PI*2);ctx.stroke();}
+    if(count===4){ctx.strokeStyle='#352b22';ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(-13,10);ctx.lineTo(0,0);ctx.lineTo(4,-22);ctx.stroke();}
+    ctx.restore();
+    reconstruction.setAttribute('aria-label',count+' of 4 pocket watch pieces recovered');
   }
-  const gear=new THREE.Group();gear.position.set(-.014,.061,-.020);relic.add(gear);
-  const cog=new THREE.Mesh(new THREE.CylinderGeometry(.078,.078,.018,24),edgeMat);cog.rotation.x=Math.PI/2;gear.add(cog);
-  for(let i=0;i<12;i++){
-    const a=i*Math.PI/6, tooth=new THREE.Mesh(new THREE.BoxGeometry(.026,.021,.019),brass);
-    tooth.position.set(.082*Math.cos(a),.082*Math.sin(a),0);tooth.rotation.z=a;gear.add(tooth);
+  function updateReconstruction(){
+    const cave=document.body.classList.contains('in-cave'),medieval=document.body.classList.contains('in-medieval'),war=document.body.classList.contains('in-war'),future=document.body.classList.contains('in-future');
+    if(!(cave||medieval||war||future)){reconstruction.style.display='none';futureFragment.visible=false;return;}
+    const count=cave?(solved&&!relic.visible?1:0):medieval?(storageSolved&&!medievalFragment.visible?2:1):war?(warFragmentTaken?3:2):(futureCoreSolved&&state!=='film'&&state!=='dialog'?4:3);
+    reconstruction.style.display='inline-block';drawReconstruction(count);
+    const status=$('watchstatus');const label=count===0?'— missing':count===4?'— complete':'— '+count+'/4 pieces';
+    if(status.textContent!==label)status.textContent=label;
+    futureFragment.visible=future&&futureCoreSolved&&(state==='film'||state==='dialog')&&!futureEndingStarted;
+    if(futureFragment.visible)futureFragment.rotation.y=.12*Math.sin(performance.now()*.001);
   }
-  const hub=new THREE.Mesh(new THREE.TorusGeometry(.031,.008,8,18),brass);hub.position.z=-.015;gear.add(hub);
-  const crackPts=[V(.16,.18,.025),V(.115,.14,.025),V(.13,.103,.025),V(.07,.075,.025),V(.08,.039,.025)];
-  relic.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(crackPts),new THREE.LineBasicMaterial({color:0x3b3028})));
-  relic.scale.setScalar(1.13);
+  const renderWithGrip=renderer.render.bind(renderer);
+  renderer.render=function(sc,cam){
+    watchGroup.visible=false;
+    updateReconstruction();
+    return renderWithGrip(sc,cam);
+  };
 
   // Keep the existing story and solution, but reveal the fragment from the
   // open side of the console, with the final dialogue framed above its edge.
@@ -450,5 +528,5 @@
     try{return priorSolve();}finally{film=priorFilm;}
   };
   $('puzzleCheck').onclick=solvePuzzle;
-  window.TIME_FRACTURE_NPC_AIM=()=>({cast:npcState.map(n=>n.c.id),target:tfFpsExploring()?aimedTarget()?.id||null:null,desktop:tfFpsDesktop});
+  window.TIME_FRACTURE_NPC_AIM=()=>({cast:npcState.map(n=>({id:n.c.id,fixedGrip:!!n.heldSpear?.fixedGrip})),target:tfFpsExploring()?aimedTarget()?.id||null:null,desktop:tfFpsDesktop,watchPieces:shownCount,portal:rift.position.toArray()});
 })();
