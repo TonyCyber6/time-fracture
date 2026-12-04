@@ -38,27 +38,10 @@
       const mesh=new THREE.Mesh(geo,mat(color,metal));mesh.position.set(x,y,z);
       mesh.castShadow=true;mesh.userData.action=c.id;actor.add(mesh);clickable.push(mesh);return mesh;
     };
-    // Era-specific silhouette details over the skin-weighted outfit.
-    if(c.kind==='hunter'||c.kind==='scholar'){
-      const robe=add(new THREE.CylinderGeometry(c.kind==='scholar'?.31:.29,c.kind==='scholar'?.43:.35,c.kind==='scholar'?.52:.34,24,1,true),c.top,0,h*.435,0);
-      robe.scale.z=.78;robe.material.side=THREE.DoubleSide;
-      const belt=add(new THREE.CylinderGeometry(.326,.326,.075,24),0x493323,0,h*.51,0);belt.scale.z=.8;
-      add(new THREE.BoxGeometry(.105,.085,.034),c.trim,0,h*.51,.272);
-      if(c.kind==='hunter'){
-        const strap=add(new THREE.BoxGeometry(.078,.73,.035),0x98744c,-.04,h*.65,.25);strap.rotation.z=-.53;
-        add(new THREE.SphereGeometry(.15,16,12),0x8c6944,-.32,h*.47,.02).scale.set(.7,1.1,.6);
-      }
-    }
-    if(c.kind==='guard'){
-      const chest=add(new THREE.SphereGeometry(1,22,14),0x777f86,0,h*.65,.13,.48);
-      chest.scale.set(.35,.39,.19);
-      for(const x of [-.37,.37])add(new THREE.SphereGeometry(1,16,12),0x858e95,x,h*.75,0,.45).scale.set(.19,.17,.19);
-      const belt=add(new THREE.CylinderGeometry(.335,.335,.08,24),0x3c3027,0,h*.49,0);belt.scale.z=.8;
-    }
+    // Keep the skin-weighted outfit continuous at the waist. The former
+    // root-space cylinder belts and skirts intersected the animated pelvis.
+    // No independent torso or waist geometry; retain the period colors.
     if(c.kind==='operator'){
-      for(const x of [-.17,.17])add(new THREE.BoxGeometry(.19,.19,.045),0x626c4a,x,h*.63,.255);
-      const belt=add(new THREE.CylinderGeometry(.32,.32,.085,24),0x383c2d,0,h*.49,0);belt.scale.z=.8;
-      add(new THREE.BoxGeometry(.105,.07,.035),0x8b825b,0,h*.49,.27,.18);
       headphoneHeadband.position.y=h-.04;headphoneHeadband.scale.setScalar(.77);
     }
     if(c.helmet){
@@ -111,6 +94,30 @@
     if(h.fixedGrip){
       for(const [bone,q] of h.fixedGrip)bone.quaternion.copy(q);
       a.updateWorldMatrix(true,true);
+      return;
+    }
+    if(n.c.kind==='hunter'&&n.actions.Idle_Sword&&b.middle2r&&b.middle3r&&b.middle4r&&b.index2r&&b.pinky2r){
+      // Sample the rig's authored closed weapon grip. Finger 1 is a
+      // palm helper; finger 2 is the actual knuckle.
+      const carry=n.actions.Idle_Sword,old=n.current;
+      n.mixer.stopAllAction();
+      carry.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();
+      carry.time=Math.min(.22,carry.getClip().duration*.25);
+      n.mixer.update(0);a.updateWorldMatrix(true,true);
+      h.fixedGrip=h.rest.map(([bone])=>[bone,bone.quaternion.clone()]);
+      const knuckle=b.middle2r.getWorldPosition(V()),tip=b.middle4r.getWorldPosition(V());
+      const center=knuckle.clone().lerp(tip,.52).lerp(b.middle3r.getWorldPosition(V()),.12);
+      const axis=b.index2r.getWorldPosition(V()).sub(b.pinky2r.getWorldPosition(V())).normalize();
+      if(axis.dot(Y)<0)axis.negate();
+      h.group.position.copy(a.worldToLocal(center));
+      h.group.quaternion.copy(a.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(new THREE.Quaternion().setFromUnitVectors(Y,axis)));
+      a.updateWorldMatrix(true,true);w.attach(h.group);
+      n.mixer.stopAllAction();
+      if(old)old.reset().setEffectiveWeight(1).play();
+      n.mixer.update(0);
+      for(const [bone,q] of h.fixedGrip)bone.quaternion.copy(q);
+      a.updateWorldMatrix(true,true);
+      h.authoredGrip=true;
       return;
     }
     a.updateWorldMatrix(true,true);
