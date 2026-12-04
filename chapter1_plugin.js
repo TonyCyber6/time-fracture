@@ -624,7 +624,7 @@ let tfStagePOV=false;
 function tfStagePrepare(){
  hero.visible=true;hero.scale.setScalar(.92);resetActing(hero);
  hero.position.set(162.78,0,2.54);hero.rotation.set(0,Math.PI/2,0);
- woodenBox.scale.setScalar(.72);woodenBox.visible=true;
+ woodenBox.scale.setScalar(.46);woodenBox.visible=true;
  woodenBox.rotation.set(0,0,0);
  lidPivot.rotation.x=0;bedroomWatch.visible=false;
  tfStageRightHand.visible=false;tfStageLeftHand.visible=false;tfStagePOV=false;
@@ -777,9 +777,9 @@ function tfStageUnderbedPOV(f){
  tfStageUnderSleeves.forEach(s=>s.visible=under&&f>.17);
  if(!under||f<=.17)return;
  const box=woodenBox.position;
- const frontX=box.x-.35-.32*(1-reach);
- const left=new THREE.Vector3(frontX,box.y+.32,box.z+.24);
- const right=new THREE.Vector3(frontX,box.y+.32,box.z-.24);
+ const frontX=box.x-.24-.32*(1-reach);
+ const left=new THREE.Vector3(frontX,box.y+.13,box.z+.18);
+ const right=new THREE.Vector3(frontX,box.y+.13,box.z-.18);
  tfStageLeftHand.position.copy(left);tfStageLeftHand.rotation.set(-.24,.15,-.15);
  tfStageRightHand.position.copy(right);tfStageRightHand.rotation.set(-.24,-.15,.15);
  tfStageConnectSleeve(tfStageUnderSleeves[0],left,new THREE.Vector3(box.x-1.02,.52,box.z+.63));
@@ -883,7 +883,7 @@ const tfTopLoop=new THREE.Mesh(new THREE.TorusGeometry(.067,.018,10,20),
  new THREE.MeshStandardMaterial({color:0xb28d4c,metalness:.8,roughness:.28}));
 tfTopLoop.position.set(0,.37,.025);bedroomWatch.add(tfTopLoop);
 // Minimize the overscaled prop without changing unrelated historical chapters.
-const tfMacroBoxScale=.58;
+const tfMacroBoxScale=.46;
 let tfMacroActive=false;
 const tfMacroHandMat=new THREE.MeshStandardMaterial({color:0xa57b64,roughness:.88,metalness:0});
 const tfMacroCloth=new THREE.MeshStandardMaterial({color:0x2b3d47,roughness:.94});
@@ -1170,7 +1170,7 @@ console.info('TIME FRACTURE: 3D rigged-model integration initialized');
 
 // Rigged protagonist finishing: pose the actual skeletal arms at the box corners.
 // The previous mixer made the new human stand idle while the prop floated.
-tfStageBoxCarry.set(3.17,1.04,2.55);
+tfStageBoxCarry.set(2.82,1.22,2.55);
 let tfHumanModelRestOffset=null;
 const tfRiggyUp=new THREE.Vector3(0,1,0);
 function tfBoneDelta(bone,from,to){
@@ -1449,3 +1449,151 @@ tfRigOnRender=function(){
  hero.updateMatrixWorld(true);
 };
 console.info('TIME FRACTURE: Detailed graphics, wall sliding, neutral rest and articulated rise/reach installed');
+
+
+// December 4, second revision: stable seated bed exit and compact two-handed chest.
+function tfExitNeutral(){
+ const idle=tfImportedHero.actions.Idle_Neutral||tfImportedHero.actions.Idle;
+ if(!idle)return;
+ if(tfImportedHero.current!==idle.getClip().name){
+  tfImportedHero.mixer.stopAllAction();
+  idle.reset().setEffectiveWeight(1).play();
+  tfImportedHero.current=idle.getClip().name;
+ }
+ idle.time=Math.min(.15,idle.getClip().duration*.25);
+ tfImportedHero.mixer.update(0);
+}
+function tfExitHipAt(target){
+ const hip=tfGetImportedBone('Hips');
+ if(!hip)return;
+ hero.updateMatrixWorld(true);
+ const actual=hip.getWorldPosition(new THREE.Vector3());
+ hero.position.add(target.clone().sub(actual));
+ hero.updateMatrixWorld(true);
+}
+// Solve the two actual leg segments to a stationary ankle target. The GLTF
+// uses separate root-parented foot controls, so update them explicitly.
+function tfExitPlant(side,goal,forward){
+ const upper=tfGetImportedBone('UpperLeg.'+side);
+ const lower=tfGetImportedBone('LowerLeg.'+side);
+ const foot=tfGetImportedBone('Foot.'+side);
+ if(!upper||!lower||!foot)return;
+ hero.updateMatrixWorld(true);
+ const hip=upper.getWorldPosition(new THREE.Vector3());
+ const knee=lower.getWorldPosition(new THREE.Vector3());
+ const a=hip.distanceTo(knee),b=.432979*lower.getWorldScale(new THREE.Vector3()).y;
+ if(a<.05||b<.05)return;
+ const toward=goal.clone().sub(hip);
+ const dist=Math.max(Math.abs(a-b)+.003,Math.min(a+b-.008,toward.length()));
+ if(toward.lengthSq()<1e-8)return;
+ const dir=toward.normalize();
+ const pole=forward.clone().addScaledVector(dir,-forward.dot(dir));
+ if(pole.lengthSq()<1e-6)pole.set(0,0,1).addScaledVector(dir,-dir.z);
+ pole.normalize();
+ const along=(a*a-b*b+dist*dist)/(2*dist);
+ const bend=Math.sqrt(Math.max(0,a*a-along*along));
+ const kneeGoal=hip.clone().addScaledVector(dir,along).addScaledVector(pole,bend);
+ const ankle=hip.clone().addScaledVector(dir,dist);
+ tfBoneDelta(upper,knee.clone().sub(hip),kneeGoal.clone().sub(hip));
+ hero.updateMatrixWorld(true);
+ const k=lower.getWorldPosition(new THREE.Vector3());
+ const axis=new THREE.Vector3(0,1,0).applyQuaternion(lower.getWorldQuaternion(new THREE.Quaternion()));
+ tfBoneDelta(lower,axis,ankle.clone().sub(k));
+ hero.updateMatrixWorld(true);
+ foot.position.copy(foot.parent.worldToLocal(ankle));
+ hero.updateMatrixWorld(true);
+}
+const tfExitPriorFilm=film;
+film=function(shots,duration,done,motion){
+ if(homePhase==='opening'&&!boxFound&&photoRoom.visible&&Math.abs(duration-4.5)<.01){
+  // Wide, level side view: the audience sees the mattress, both feet and carpet.
+  const replacement=[
+   pose(160.28,2.83,5.32,163.77,1.48,3.65),
+   pose(160.42,2.53,5.04,163.35,1.26,3.60),
+   pose(160.12,2.64,4.80,162.77,1.12,3.57)
+  ];
+  return tfExitPriorFilm(replacement,5.6,done,motion);
+ }
+ return tfExitPriorFilm(shots,duration,done,motion);
+};
+const tfExitOldRender=tfRigOnRender;
+tfRigOnRender=function(){
+ if(!tfImportedHero.ready)return;
+ const opening=homePhase==='opening'&&photoRoom.visible&&hero.visible;
+ const exit=opening&&!boxFound&&cinema&&Math.abs(cinema.duration-5.6)<.01;
+ if(exit){
+  tfExitNeutral();
+  if(tfHumanModelRestOffset===null)tfHumanModelRestOffset=tfImportedHero.visual.position.y;
+  tfImportedHero.visual.position.y=tfHumanModelRestOffset;
+  const f=Math.min(1,cinema.elapsed/cinema.duration);
+  const sit=soft((f-.035)/.32);
+  const swing=soft((f-.33)/.31);
+  const stand=soft((f-.70)/.28);
+  const asleep=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,Math.PI,0,'YXZ'));
+  const seated=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.PI,0,'YXZ'));
+  const edge=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,-Math.PI/2,0,'YXZ'));
+  hero.quaternion.copy(asleep).slerp(seated,sit).slerp(edge,swing);
+  // Capture the neutral standing hip height rather than guessing from mesh height.
+  const hip=tfGetImportedBone('Hips');
+  const saved=hero.quaternion.clone();
+  hero.quaternion.copy(edge);hero.position.set(0,0,0);hero.updateMatrixWorld(true);
+  const hipHeight=hip?hip.getWorldPosition(new THREE.Vector3()).y:1.08;
+  hero.quaternion.copy(saved);hero.position.set(164.05,1.22,2.66);hero.updateMatrixWorld(true);
+  const lyingHip=new THREE.Vector3(164.05,1.22,2.66+hipHeight);
+  const seatedHip=new THREE.Vector3(164.05,1.04,3.57);
+  const edgeHip=new THREE.Vector3(163.19,1.04,3.57);
+  const standingHip=new THREE.Vector3(162.61,hipHeight,3.57);
+  tfExitHipAt(lyingHip.lerp(seatedHip,sit).lerp(edgeHip,swing).lerp(standingHip,stand));
+  tfActLegs(.98*sit*(1-stand),.02*sit*(1-stand));
+  tfActArms(.1+.4*sit*(1-stand));
+  // Shift the ankles to the floor only after swinging over the bed edge.
+  if(swing>0){
+   const forward=new THREE.Vector3(-1,0,0);
+   for(const [side,sign] of [['L',1],['R',-1]]){
+    const foot=tfGetImportedBone('Foot.'+side);
+    if(!foot)continue;
+    const cur=foot.getWorldPosition(new THREE.Vector3());
+    const planted=new THREE.Vector3(162.61,.085,3.57+sign*.17);
+    tfExitPlant(side,cur.lerp(planted,swing),forward);
+   }
+  }
+  // A slight forward lean over planted feet, then straighten the upper body.
+  const lean=.22*Math.sin(Math.PI*stand);
+  tfActAim('Abdomen','Torso',tfActDir(0,1,lean));
+  hero.updateMatrixWorld(true);
+  return;
+ }
+ const holding=opening&&boxFound&&!haveWatch&&
+  ((cinema&&Math.abs(cinema.duration-8.4)<.01&&cinema.elapsed/cinema.duration>=.80)||state==='dialog');
+ if(holding){
+  tfExitNeutral();
+  if(tfHumanModelRestOffset===null)tfHumanModelRestOffset=tfImportedHero.visual.position.y;
+  tfImportedHero.visual.position.y=tfHumanModelRestOffset;
+  const f=cinema?Math.min(1,cinema.elapsed/cinema.duration):1;
+  const lift=soft((f-.80)/.19);
+  hero.position.set(162.40,0,2.54);hero.rotation.set(0,Math.PI/2,0);
+  woodenBox.scale.setScalar(.46);
+  woodenBox.position.set(3.10+(2.82-3.10)*lift,.85+(1.22-.85)*lift,2.55);
+  tfActArms(.1);
+  hero.updateMatrixWorld(true);woodenBox.updateWorldMatrix(true,true);
+  // Support the lower side panels instead of resting hands on the lid.
+  for(const [side,sign] of [['L',1],['R',-1]]){
+   const wrist=tfGetImportedBone('Wrist.'+side);
+   if(!wrist)continue;
+   const grip=woodenBox.localToWorld(new THREE.Vector3(-.29,.13,sign*.46));
+   tfRigArmToTarget(tfGetImportedBone('UpperArm.'+side),tfGetImportedBone('LowerArm.'+side),wrist,grip,-sign);
+   // Turn fingers along the side toward the far edge, with a slight inward curl.
+   tfActAim('Wrist.'+side,'Middle1.'+side,new THREE.Vector3(1,.12,-sign*.28).normalize());
+  }
+  // Keep the prop below the actual hand contacts if the reach is at its limit.
+  const wrists=['L','R'].map(side=>tfGetImportedBone('Wrist.'+side)).filter(Boolean);
+  if(wrists.length===2){
+   const mid=wrists[0].getWorldPosition(new THREE.Vector3()).add(wrists[1].getWorldPosition(new THREE.Vector3())).multiplyScalar(.5);
+   photoRoom.worldToLocal(mid);
+   woodenBox.position.set(mid.x+.29*.46,mid.y-.13*.46,mid.z);
+  }
+  return;
+ }
+ return tfExitOldRender();
+};
+console.info('TIME FRACTURE: compact chest grip and staged hip-anchored bed exit installed');
