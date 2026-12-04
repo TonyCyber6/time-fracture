@@ -1601,9 +1601,9 @@ console.info('TIME FRACTURE: compact chest grip and staged hip-anchored bed exit
 
 // 2026-12-04: single coherent third-person retrieval and opening sequence.
 const tfChestV=(x,y,z)=>new THREE.Vector3(x,y,z);
-const tfChestStart=tfChestV(3.54,.026,2.55);
-const tfChestClear=tfChestV(2.65,.026,2.55);
-const tfChestCarry=tfChestV(2.53,1.03,2.55);
+const tfChestStart=tfChestV(3.17,.004,2.55);
+const tfChestClear=tfChestV(2.75,.004,2.55);
+const tfChestCarry=tfChestV(2.34,1.29,2.55);
 const tfChestScale=.46;
 let tfChestScene='',tfChestF=0;
 function tfChestHideInserts(){
@@ -1635,64 +1635,70 @@ function tfChestProp(at){
  // Hinge faces away from the character, latch faces him.
  woodenBox.rotation.set(0,-Math.PI/2,0);woodenBox.position.copy(at);
 }
-function tfChestArm(side,target,dir){
- const upper=tfGetImportedBone('UpperArm.'+side),lower=tfGetImportedBone('LowerArm.'+side),wrist=tfGetImportedBone('Wrist.'+side);
- if(!upper||!lower||!wrist)return;
- tfRigArmToTarget(upper,lower,wrist,target,side==='L'?-1:1);
+function tfChestGrip(side,mix=1,lid=0){
+ const wrist=tfGetImportedBone('Wrist.'+side);
+ const finger=tfGetImportedBone('Middle1.'+side);
+ hero.updateMatrixWorld(true);woodenBox.updateWorldMatrix(true,true);
+ const shoulder=tfGetImportedBone('UpperArm.'+side);
+ const sign=shoulder
+  ? Math.sign(shoulder.getWorldPosition(tfChestV(0,0,0)).z-2.55)
+  : side==='L'?1:-1;
+ const point=woodenBox.localToWorld(tfChestV(sign*.62,.39,.40));
+ if(lid>0)point.lerp(lidPivot.localToWorld(tfChestV(sign*.35,-.045,.87)),lid);
+ if(!wrist||!finger){
+  const index=side==='L'?0:1;
+  const hand=hero.userData.hands[index].getWorldPosition(tfChestV(0,0,0));
+  aimHand(hero,index,hand.lerp(point,mix));
+  return;
+ }
+ const dir=tfChestV(.60,.06,-sign*.80);
+ if(lid>0)dir.lerp(tfChestV(0,0,-1).transformDirection(lidPivot.matrixWorld),lid);
+ dir.normalize();
+ const current=wrist.getWorldPosition(tfChestV(0,0,0));
+ // Put the palm at the contact point. The wrist sits behind the knuckles.
+ const palmLength=current.distanceTo(finger.getWorldPosition(tfChestV(0,0,0)))*.72;
+ point.addScaledVector(dir,-palmLength);
+ tfRigArmToTarget(shoulder,tfGetImportedBone('LowerArm.'+side),wrist,current.lerp(point,mix),sign);
  tfActAim('Wrist.'+side,'Middle1.'+side,dir);
 }
-function tfChestSide(side){
- const arm=tfGetImportedBone('UpperArm.'+side);
- return arm&&arm.getWorldPosition(tfChestV(0,0,0)).z<2.55?-1:1;
-}
-function tfChestGrip(side,mix=1,lid=false){
- const wrist=tfGetImportedBone('Wrist.'+side);
- if(!wrist)return;
- hero.updateMatrixWorld(true);woodenBox.updateWorldMatrix(true,true);
- const sign=tfChestSide(side);
- // Outside the wooden sides, low enough to cradle the weight, not inside the lid.
- const point=lid?lidPivot.localToWorld(tfChestV(sign*.36,.10,.79)):
-    woodenBox.localToWorld(tfChestV(sign*.64,.115,.13));
- const target=wrist.getWorldPosition(tfChestV(0,0,0)).lerp(point,mix);
- const dir=lid?tfChestV(1,-.18,-sign*.22):tfChestV(1,.08,-sign*.27);
- tfChestArm(side,target,dir.normalize());
-}
-function tfChestActor(f,holding){
+function tfChestActor(crouch,lean,stance){
  hero.visible=true;hero.scale.setScalar(.92);hero.rotation.set(0,Math.PI/2,0);
- hero.position.set(161.99,0,2.55);
- if(!tfImportedHero.ready)return;
+ hero.position.set(161.96,0,2.55);
+ if(!tfImportedHero.ready){
+  blendPose(hero,'stand','crouch',crouch);
+  return;
+ }
  tfExitNeutral();
  if(tfHumanModelRestOffset===null)tfHumanModelRestOffset=tfImportedHero.visual.position.y;
  tfImportedHero.visual.position.y=tfHumanModelRestOffset;
  hero.updateMatrixWorld(true);
  const hip=tfGetImportedBone('Hips');
- const hipY=hip?hip.getWorldPosition(tfChestV(0,0,0)).y:1.02;
- const down=holding?0:soft((f-.02)/.26)*(1-soft((f-.66)/.31));
- const lean=down*(1-soft((f-.53)/.15));
- // One foot planted in front, one knee folds towards the carpet behind.
- tfExitHipAt(tfChestV(161.99+.16*down,hipY*(1-down)+.52*down,2.55));
- tfActAim('Abdomen','Torso',tfActDir(0,1,.68*lean));
- tfActAim('Torso','Chest',tfActDir(0,1,.80*lean));
- if(down>.001){
-  const forward=tfChestV(1,0,0);
-  for(const [side,advance] of [['L',.12],['R',-.46]]){
-   const foot=tfGetImportedBone('Foot.'+side);
-   if(!foot)continue;
-   const cur=foot.getWorldPosition(tfChestV(0,0,0));
-   const sign=side==='L'?-1:1;
-   const floor=tfChestV(162.15+advance,.09,2.55+sign*.17);
-   tfExitPlant(side,cur.lerp(floor,Math.min(1,down*2)),forward);
-  }
+ const hipY=hip.getWorldPosition(tfChestV(0,0,0)).y;
+ const feet=['L','R'].map(side=>[side,tfGetImportedBone('Foot.'+side)?.getWorldPosition(tfChestV(0,0,0))]);
+ // Lower the pelvis between the feet and keep the knees outside the torso's reach.
+ tfExitHipAt(tfChestV(161.96+.255*crouch,(hipY-.075)*(1-crouch)+.43*crouch,2.55));
+ tfActAim('Abdomen','Torso',tfActDir(0,1-.92*lean,.94*lean));
+ tfActAim('Torso','Chest',tfActDir(0,1-.90*lean,.91*lean));
+ tfActAim('Neck','Head',tfActDir(0,1,.31+.26*lean));
+ for(const [side,current] of feet){
+  const thigh=tfGetImportedBone('UpperLeg.'+side);
+  if(!current||!thigh)continue;
+  const sign=Math.sign(thigh.getWorldPosition(tfChestV(0,0,0)).z-2.55);
+  const planted=tfChestV(162.10,.095,2.55+sign*.40);
+  const step=stance;
+  current.y=.095;
+  tfExitPlant(side,current.lerp(planted,step),tfChestV(1,0,sign*.65));
  }
  tfActArms(.08);
 }
 function tfChestSetPickup(f){
- const pull=soft((f-.44)/.38);
- // Keep both knees outside the chest's travel lane; stay kneeling throughout
- // this shot. A separate camera cut reveals the already-held chest.
- tfChestProp(tfChestStart.clone().lerp(tfChestClear,pull));
- tfChestActor(Math.min(.58,f*.75),false);
- const reach=soft((f-.13)/.30);
+ const down=soft((f-.06)/.27);
+ const pull=soft((f-.38)/.24);
+ const lift=soft((f-.62)/.34);
+ const at=tfChestStart.clone().lerp(tfChestClear,pull).lerp(tfChestCarry,lift);
+ tfChestProp(at);
+ tfChestActor(down*(1-lift),down*(1-lift),down);
+ const reach=soft((f-.23)/.15);
  tfChestGrip('L',reach);tfChestGrip('R',reach);
 }
 const tfChestPreviousRender=tfRigOnRender;
@@ -1702,10 +1708,11 @@ tfRigOnRender=function(){
  if(tfChestScene==='pickup'){
   tfChestSetPickup(tfChestF);
  }else{
-  tfChestProp(tfChestCarry);tfChestActor(1,true);
+  tfChestProp(tfChestCarry);tfChestActor(0,0,1);
   tfChestGrip('L',1);
-  const opening=tfChestScene==='opening'||tfChestScene==='open';
-  tfChestGrip('R',1,opening);
+  const lidGrip=tfChestScene==='opening'
+   ? soft(tfChestF/.18)*(1-soft((tfChestF-.70)/.23)):0;
+  tfChestGrip('R',1,lidGrip);
  }
 };
 discoverHomeBox=function(){
@@ -1715,26 +1722,18 @@ discoverHomeBox=function(){
  tfChestProp(tfChestStart);lidPivot.rotation.x=0;bedroomWatch.visible=false;tfChestWatchFlat();
  tfCh1BoxFill.visible=true;chapterCard('SOMETHING UNDER THE BED',2450);
  let touched=false,slid=false;
- // All shots are outside the bed, showing the SAME skinned character.
- // No floor-level camera, substitute hands, invisible character or fake sleeves.
  film([
-  pose(160.80,1.91,.83,162.61,.80,2.55),
-  pose(161.16,1.36,.77,162.64,.57,2.55),
-  pose(160.99,1.76,.77,162.43,.94,2.55),
-  pose(160.99,2.22,1.02,162.28,1.25,2.55)
- ],6.2,()=>{
-  tfChestScene='carry';tfChestF=1;tfChestProp(tfChestCarry);
-  // Distinct hard cut from floor-level retrieval to a medium standing shot.
-  // Never interpolate the chest alone through the air.
-  film([pose(161.25,2.20,1.20,162.25,1.24,2.55),
-        pose(161.22,2.16,1.31,162.29,1.24,2.55)],1.5,()=>{
-   showDialog([{who:'Protagonist',text:'Wait... there is a box under my bed.'},
-    {who:'Protagonist',text:'How did this get here?'}],openHomeBox);
-  },()=>{});
+  pose(160.77,1.82,4.39,162.53,1.02,2.55),
+  pose(162.57,1.24,4.16,162.65,.54,2.55),
+  pose(161.15,1.90,4.43,162.29,1.14,2.55)
+ ],7.4,()=>{
+  tfChestScene='carry';tfChestF=1;
+  showDialog([{who:'Protagonist',text:'Wait... there is a box under my bed.'},
+   {who:'Protagonist',text:'How did this get here?'}],openHomeBox);
  },f=>{
   tfChestF=f;
-  if(f>.36&&!touched){touched=true;ch1Wood();}
-  if(f>.49&&!slid){slid=true;ch1Wood();}
+  if(f>=.38&&!touched){touched=true;ch1Wood();}
+  if(f>=.44&&!slid){slid=true;ch1Wood();}
  });
 };
 homeBoxTarget.fn=discoverHomeBox;
@@ -1743,12 +1742,11 @@ openHomeBox=function(){
  tfChestProp(tfChestCarry);tfChestWatchFlat();lidPivot.rotation.x=0;
  bedroomWatch.visible=true;tfCh1BoxFill.visible=true;
  let sound=false;
- // First show the character opening the lid, then look down into the
- // horizontal box from over his shoulder. The character remains visible.
+ // Move higher on the aisle side for a clear sightline into the open box.
  film([
-  pose(160.99,2.22,1.02,162.28,1.25,2.55),
-  pose(161.71,2.28,1.45,162.50,1.17,2.55),
-  pose(161.95,2.48,3.36,162.53,1.15,2.55)
+  pose(161.15,1.90,4.43,162.29,1.14,2.55),
+  pose(161.98,2.35,3.94,162.30,1.38,2.55),
+  pose(162.19,2.55,3.55,162.34,1.40,2.55)
  ],5.4,()=>{
   tfChestScene='open';tfChestF=1;lidPivot.rotation.x=-1.30;
   showDialog([{who:'Narrator',text:'Inside the faded velvet is an antique pocket watch.'},
@@ -1766,7 +1764,7 @@ openHomeBox=function(){
 };
 const tfChestPriorTake=takeHomeWatch;
 takeHomeWatch=function(...args){
- if(state==='homePickup'){tfChestScene='';tfChestHideInserts();}
+ if(state==='homePickup'){tfChestScene='';tfChestHideInserts();woodenBox.visible=false;}
  return tfChestPriorTake(...args);
 };
 const tfChestPriorIntro=intro;
@@ -1848,4 +1846,4 @@ tfRigOnRender=function(){
  tfActAim('Abdomen','Torso',tfActDir(0,1,.20*Math.sin(Math.PI*rise)));
  hero.updateMatrixWorld(true);
 };
-console.info('TIME FRACTURE: hard-cut chest carry and mattress-bound bed exit');
+console.info('TIME FRACTURE: continuous chest pickup and mattress-bound bed exit');
