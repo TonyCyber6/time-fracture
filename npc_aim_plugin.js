@@ -25,6 +25,7 @@
         if(color!==null&&m.color)m.color.setHex(color);
         if('roughness' in m)m.roughness=.88;
         if('metalness' in m)m.metalness=0;
+        if(c.kind==='guard' && color!==null && !/skin|hair|eyebrow|beard/.test(n)){m.color.setHex(/feet|shoe/.test(part)?0x424a50:/legs|pants/.test(part)?0x707980:0x98a4ad);m.roughness=.43;m.metalness=.72;}
         return m;
       });
       o.material=wasArray?mats:mats[0];
@@ -41,13 +42,25 @@
     // Keep the skin-weighted outfit continuous at the waist. The former
     // root-space cylinder belts and skirts intersected the animated pelvis.
     // No independent torso or waist geometry; retain the period colors.
-    if(c.kind==='operator'){
-      headphoneHeadband.position.y=h-.04;headphoneHeadband.scale.setScalar(.77);
-    }
+    if(c.kind==='operator')headphoneHeadband.visible=false;
     if(c.helmet){
-      c.helmet.position.y=h-.07;
-      c.helmet.scale.set(.86,.46,.88);
-      c.helmet.visible=true;
+      c.helmet.visible=false;
+      const headBones=[];model.traverse(o=>{if(o.isBone&&/^(head|head01|mixamorighead)$/i.test(o.name.replace(/[^a-z0-9]/gi,'')))headBones.push(o);});
+      const head=headBones[0];
+      if(head){
+        actor.updateWorldMatrix(true,true);
+        const center=actor.worldToLocal(head.getWorldPosition(new THREE.Vector3()));
+        const cap=new THREE.Group();actor.add(cap);cap.position.set(center.x,h-.15,center.z);
+        const steel=mat(c.kind==='guard'?0x89949d:0x545b3b,c.kind==='guard'?.72:.05);
+        const dome=new THREE.Mesh(new THREE.SphereGeometry(.235,24,14,0,Math.PI*2,0,Math.PI*.53),steel);dome.scale.set(1,.84,1.04);cap.add(dome);
+        const rim=new THREE.Mesh(new THREE.TorusGeometry(.235,.018,8,28),steel);rim.rotation.x=Math.PI/2;rim.scale.y=1.04;cap.add(rim);
+        if(c.kind==='guard'){
+          const nasal=new THREE.Mesh(new THREE.BoxGeometry(.052,.17,.038),steel);nasal.position.set(0,-.065,.239);cap.add(nasal);
+          for(const side of [-1,1]){const cheek=new THREE.Mesh(new THREE.BoxGeometry(.055,.16,.16),steel);cheek.position.set(side*.207,-.075,.035);cap.add(cheek);}
+        }
+        actor.updateWorldMatrix(true,true);head.attach(cap);
+        cap.traverse(o=>{if(o.isMesh){o.castShadow=true;o.userData.action=c.id;clickable.push(o);}});
+      }
     }
     // The old decorative book is not held by the replacement rig. The library scroll and manuscript remain unchanged.
     if(c.kind==='scholar')scholarBook.visible=false;
@@ -906,8 +919,8 @@
     }
     return result;
   };
-  // The charged watch now reacts to a real, ground-supported reliquary beside the chest.
-  const rx=8.0,rz=-30.65;
+  // The charged watch now reacts to a real, ground-supported reliquary in the central hall.
+  const rx=0,rz=-14.0;
   const stand=new THREE.Group();stand.position.set(rx,0,rz);group.add(stand);
   box(1.04,.18,.90,dark,0,.09,0,stand);
   box(.72,.94,.66,trim,0,.64,0,stand);
@@ -939,7 +952,7 @@
   };
   const oldObj=updateObj;
   updateObj=function(s,...args){
-    if(typeof s==='string'&&s.includes('Return to the central corridor'))s='The charged watch is reacting to the glowing reliquary beside the chest.';
+    if(typeof s==='string'&&s.includes('Return to the central corridor'))s='The charged watch is reacting to the glowing reliquary in the central hall.';
     return oldObj(s,...args);
   };
   medievalEnding=function(){
@@ -947,9 +960,9 @@
     medievalEndingStarted=true;hero.visible=true;hero.position.set(rx,0,rz+1.12);hero.rotation.set(0,Math.PI,0);resetActing(hero);
     chapterCard('THE FRACTURE RETURNS',2500);
     film([
-      pose(6.55,2.50,-28.65,rx,1.55,rz+.55),
-      pose(8.85,2.25,-28.65,rx,1.55,rz+.38),
-      pose(7.0,2.0,-29.55,rx,1.60,rz+.05)
+      pose(-2.1,2.50,rz+3.0,rx,1.55,rz+.55),
+      pose(2.1,2.25,rz+2.7,rx,1.55,rz+.38),
+      pose(-1.2,2.0,rz+1.8,rx,1.60,rz+.05)
     ],5.6,()=>showDialog([
       {who:'Protagonist',text:'The watch is reacting to this device. I found the part, but it keeps sending me farther away from home.'},
       {who:'Scholar (distant)',text:'Then you must find the first traveler. The watch remembers every fracture.'},
