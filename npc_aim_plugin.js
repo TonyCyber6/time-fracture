@@ -49,7 +49,8 @@
       c.helmet.scale.set(.86,.46,.88);
       c.helmet.visible=true;
     }
-    if(c.kind==='scholar')scholarBook.position.set(-.38,h*.46,-.32);
+    // The old decorative book is not held by the replacement rig. The library scroll and manuscript remain unchanged.
+    if(c.kind==='scholar')scholarBook.visible=false;
     if(c.kind==='guard')guardSpear.position.y=1.48;
   }
   // Use the imported rig's real wrist as the grip, and join shaft and point
@@ -96,7 +97,7 @@
       a.updateWorldMatrix(true,true);
       return;
     }
-    if(n.c.kind==='hunter'&&n.actions.Idle_Sword&&b.middle2r&&b.middle3r&&b.middle4r&&b.index2r&&b.pinky2r){
+    if(n.actions.Idle_Sword&&b.middle2r&&b.middle3r&&b.middle4r&&b.index2r&&b.pinky2r){
       // Sample the rig's authored closed weapon grip. Finger 1 is a
       // palm helper; finger 2 is the actual knuckle.
       const carry=n.actions.Idle_Sword,old=n.current;
