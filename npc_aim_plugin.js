@@ -831,6 +831,29 @@
     const arch=part(new THREE.TorusGeometry(.71,.15,8,24,Math.PI),trim,x,3.04,z);arch.rotation.y=Math.PI/2;
     box(.56,1.8,1.62,stone,side*3.6,4.72,z);
   }
+  // Seal structural seams with continuous floor/roof and wall cores.
+  function structuralFloor(w,d,x,z){const m=box(w,.28,d,floor,x,-.155,z);tileBox(m,floor);}
+  structuralFloor(14.5,14.8,0,0);
+  structuralFloor(7.8,18.2,0,-15.5);
+  for(const side of [-1,1]){
+    structuralFloor(12.5,14.1,side*9,-27.7);
+    // Corridor to side-room threshold: bridge the floor and ceiling junction.
+    structuralFloor(2.0,2.7,side*3.5,-23.35);
+    // Continuous corridor wall except for the actual side-room doorway.
+    wallPiece(.56,5.95,15.0,side*3.6,2.875,-14.4);
+    // Close side-room inner wall north of the doorway, including its corner.
+    wallPiece(.56,5.95,10.1,side*3.36,2.875,-29.65);
+    // Fill above the doorway without blocking the passage.
+    wallPiece(.65,2.48,2.7,side*3.5,4.71,-23.35);
+    // Seal chamber-to-corridor shoulders and room corner joints.
+    wallPiece(.64,5.95,.9,side*6.9,2.875,-7.05);
+    wallPiece(.65,5.95,.85,side*15,2.875,-21.06);
+    wallPiece(.65,5.95,.85,side*15,2.875,-34.4);
+    box(12.6,.42,14.3,dark,side*9,5.91,-27.7);
+  }
+  box(14.5,.42,14.8,dark,0,5.91,0);
+  box(7.8,.42,18.2,dark,0,5.91,-15.5);
+  box(3.0,.42,3.0,dark,0,5.91,-7.0);
   for(const z of [4.4,-3.1,-9.6,-16.4]){
     part(new THREE.TorusGeometry(2.65,.19,8,30,Math.PI),trim,0,2.95,z);
     for(const x of [-2.9,2.9])box(.72,.21,.72,trim,x,2.94,z);
