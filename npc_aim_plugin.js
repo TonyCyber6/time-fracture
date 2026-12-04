@@ -88,21 +88,90 @@
     // A lash collar overlaps both meshes to make the join read as one weapon.
     const collar=new THREE.Mesh(new THREE.CylinderGeometry(.057,.057,.11,10),new THREE.MeshStandardMaterial({color:0x503c29,roughness:.94}));
     collar.position.y=.17+1.125-.035;group.add(collar);collar.castShadow=true;
-    return {group,wrist,forearm};
+    const fingers=['index','middle','ring','pinky','little','thumb'].flatMap(name=>[1,2,3].map(i=>bones[name+i+'r']).filter(Boolean));
+    const upper=bones.upperarmr||bones.rightarm;
+    return {group,wrist,forearm,upper,bones,rest:[upper,forearm,wrist,...fingers].filter(Boolean).map(b=>[b,b.quaternion.clone()]),fingers};
   }
-  const spearGripWorld=new THREE.Vector3(),spearElbowWorld=new THREE.Vector3();
+  const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+  const Y=V(0,1,0);
+  function boneAim(b,child,desired){
+    if(!b||!child||desired.lengthSq()<1e-8)return;
+    const from=child.getWorldPosition(V()).sub(b.getWorldPosition(V()));
+    tfBoneDelta(b,from,desired.clone());b.updateWorldMatrix(true,true);
+  }
+  function restoreGrip(n){
+    if(n.heldSpear)for(const [b,q] of n.heldSpear.rest)b.quaternion.copy(q);
+  }
   function updateHeldSpear(n){
-    const held=n.heldSpear;if(!held)return;
-    n.c.actor.updateWorldMatrix(true,true);
-    held.wrist.getWorldPosition(spearGripWorld);
-    if(held.forearm){
-      held.forearm.getWorldPosition(spearElbowWorld);
-      spearElbowWorld.subVectors(spearGripWorld,spearElbowWorld).normalize();
-      spearGripWorld.addScaledVector(spearElbowWorld,.085);
+    const h=n.heldSpear;if(!h)return;
+    const a=n.c.actor, w=h.wrist, b=h.bones;
+    a.updateWorldMatrix(true,true);
+    if(h.upper&&h.forearm){
+      // Bend the actual arm into a stable carrying pose; keep the other arm animated.
+      const shoulder=h.upper.getWorldPosition(V());
+      const origin=a.getWorldPosition(V());
+      const side=V(1,0,0).transformDirection(a.matrixWorld);
+      const forward=V(0,0,1).transformDirection(a.matrixWorld);
+      const sign=Math.sign(shoulder.clone().sub(origin).dot(side))||-1;
+      const elbow=h.forearm.getWorldPosition(V()),wp=w.getWorldPosition(V());
+      const len1=shoulder.distanceTo(elbow),len2=elbow.distanceTo(wp);
+      if(len1>.04&&len2>.04){
+        const reach=shoulder.clone().addScaledVector(side,sign*.08).addScaledVector(forward,.37).addScaledVector(Y,-.39);
+        const d=reach.clone().sub(shoulder),len=Math.max(.06,Math.min(d.length(),len1+len2-.015)),dir=d.normalize();
+        const along=(len*len+len1*len1-len2*len2)/(2*len);
+        const pole=Y.clone().negate().addScaledVector(side,sign*.5);
+        pole.addScaledVector(dir,-pole.dot(dir)).normalize();
+        const elbowGoal=shoulder.clone().addScaledVector(dir,along).addScaledVector(pole,Math.sqrt(Math.max(0,len1*len1-along*along)));
+        const wristGoal=shoulder.clone().addScaledVector(dir,len);
+        boneAim(h.upper,h.forearm,elbowGoal.sub(shoulder));
+        boneAim(h.forearm,w,wristGoal.sub(h.forearm.getWorldPosition(V())));
+      }
     }
-    held.group.position.copy(n.c.actor.worldToLocal(spearGripWorld));
-    // Upright staff at the palm; slight outward lean, not the old detached offset.
-    held.group.rotation.set(0,0,-.045);
+    const middle=b.middle1r,thumb=b.thumb1r||b.thumb2r;
+    let wp=w.getWorldPosition(V()),grip=wp.clone();
+    if(middle){
+      // The hand extends forward, with its thumb above the curled fingers.
+      const forward=V(0,0,1).transformDirection(a.matrixWorld);
+      const handDir=forward.clone().addScaledVector(Y,.04).normalize();
+      boneAim(w,middle,handDir);
+      wp=w.getWorldPosition(V());
+      const knuckle=middle.getWorldPosition(V());
+      const axis=knuckle.clone().sub(wp).normalize();
+      if(thumb){
+        const across=thumb.getWorldPosition(V()).sub(wp);
+        across.addScaledVector(axis,-across.dot(axis)).normalize();
+        const up=Y.clone().addScaledVector(axis,-Y.dot(axis)).normalize();
+        if(across.lengthSq()>.1&&up.lengthSq()>.1){
+          const roll=Math.atan2(axis.dot(across.clone().cross(up)),across.dot(up));
+          w.rotateOnAxis(axis.clone().applyQuaternion(w.getWorldQuaternion(new THREE.Quaternion()).invert()),roll);
+          w.updateWorldMatrix(true,true);
+        }
+      }
+      const palmLen=wp.distanceTo(middle.getWorldPosition(V()));
+      const thumbSide=thumb?thumb.getWorldPosition(V()).sub(wp):Y.clone();
+      thumbSide.addScaledVector(axis,-thumbSide.dot(axis)).normalize();
+      const palmNormal=axis.clone().cross(thumbSide).normalize();
+      // Shaft center lies just inside the fingers, not in front of an open hand.
+      grip=middle.getWorldPosition(V()).addScaledVector(axis,Math.max(.025,palmLen*.30)).addScaledVector(palmNormal,Math.max(.030,palmLen*.30));
+      for(const name of ['index','middle','ring','pinky','little']){
+        const one=b[name+'1r'],two=b[name+'2r'],three=b[name+'3r'];
+        if(!one||!two)continue;
+        boneAim(one,two,axis.clone().multiplyScalar(.74).addScaledVector(palmNormal,.67));
+        if(three){
+          boneAim(two,three,palmNormal.clone().addScaledVector(axis,-.42));
+          const tip=three.children.find(x=>x.isBone);
+          if(tip)boneAim(three,tip,axis.clone().negate().addScaledVector(palmNormal,.15));
+        }
+      }
+      if(thumb&&b.thumb2r&&thumb!==b.thumb2r){
+        boneAim(thumb,b.thumb2r,axis.clone().addScaledVector(palmNormal,.45).addScaledVector(Y,-.3));
+        if(b.thumb3r)boneAim(b.thumb2r,b.thumb3r,grip.clone().sub(b.thumb2r.getWorldPosition(V())));
+      }
+    }else if(h.forearm){
+      grip.addScaledVector(wp.clone().sub(h.forearm.getWorldPosition(V())).normalize(),.07);
+    }
+    h.group.position.copy(a.worldToLocal(grip));
+    h.group.rotation.set(0,0,0);
   }
   function installCastModel(gltf,c){
     const model=gltf.scene;
@@ -158,7 +227,7 @@
         if(n.current)n.current.fadeOut(.18);
         next.reset().fadeIn(.18).play();n.current=next;
       }
-      n.mixer.update(Math.max(0,Math.min(.06,dt)));
+      restoreGrip(n);n.mixer.update(Math.max(0,Math.min(.06,dt)));
     }
   }
   // All desktop exploration interaction routes share one central, forward ray.
@@ -272,7 +341,7 @@
   update=function(dt,t,cinematicDt=dt){
     updateCast(cinematicDt);
     const result=oldUpdate(dt,t,cinematicDt);
-    for(const n of npcState)if(n.heldSpear&&tfFpsVisibleObject(n.c.actor))updateHeldSpear(n);
+
     if(tfFpsExploring()&&tfFpsDesktop){
       if(!update._lastAim||performance.now()-update._lastAim>75){update._lastAim=performance.now();refreshActions();}
       const hint=$('hint');
@@ -280,5 +349,106 @@
     }else tfFpsDot.classList.remove('tfAimReady');
     return result;
   };
+  // Render the posed skeleton and its attached spear in the same frame.
+  const priorRender=renderer.render.bind(renderer);
+  renderer.render=function(sc,cam){
+    for(const n of npcState)if(n.heldSpear&&tfFpsVisibleObject(n.c.actor))updateHeldSpear(n);
+    return priorRender(sc,cam);
+  };
+
+  // The first campsite visit triggers the hunter; all subsequent visits are safe.
+  const firstCamp=inspectCamp;
+  inspectCamp=function(){
+    if(metHunter){toast('The campfire is still burning.');return;}
+    return firstCamp();
+  };
+  const campTarget=caveTargets.find(t=>t.id==='camp');
+  if(campTarget)campTarget.fn=inspectCamp;
+
+  // The seals are cylinders whose local Y axis points toward the viewer.
+  // Rotate around that axis instead of the world/local Z Euler component.
+  const plateBase=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2);
+  const sealSpin=new THREE.Quaternion();
+  for(const f of sealFaces){
+    for(const k of [0,1,2]){
+      const theta=k*Math.PI*2/3;
+      const notch=new THREE.Mesh(new THREE.BoxGeometry(.065,.04,.10),new THREE.MeshStandardMaterial({color:0x6d5530,roughness:.75,metalness:.4}));
+      notch.position.set(Math.cos(theta)*.355,-.087,Math.sin(theta)*.355);
+      notch.rotation.y=-theta;f.plate.add(notch);
+    }
+  }
+  const caveAnimate=animateCaveSet;
+  animateCaveSet=function(t,dt){
+    caveAnimate(t,dt);
+    for(const f of sealFaces){
+      sealSpin.setFromAxisAngle(Y,f.rot);
+      f.plate.quaternion.copy(plateBase).multiply(sealSpin);
+      f.inset.quaternion.copy(plateBase).multiply(sealSpin);
+      f.text.rotation.set(0,0,0);
+      f.text.position.z=-3.485;
+    }
+    if(relic.visible){
+      relic.position.set(7,3.04+.025*Math.sin(t*2.2),-3.23);
+      relic.rotation.set(.04,.18*Math.sin(t*.9),-.12);
+      relicLight.intensity=.65;
+    }
+  };
+
+  // Replace the abstract diamond and ring with a broken sector of the
+  // original brass watch: curved case, ivory dial, marks, and exposed gear.
+  relicBody.visible=false;relicFrame.visible=false;
+  const brass=antique.clone(),ivory=watchDial.material.clone();
+  const dark=new THREE.MeshStandardMaterial({color:0x443a2c,roughness:.65,metalness:.35});
+  const edgeMat=new THREE.MeshStandardMaterial({color:0x73552b,roughness:.62,metalness:.68});
+  const rOuter=.275, rInner=.225, a0=-.63,a1=1.78;
+  function shardShape(radius){
+    const sh=new THREE.Shape();sh.moveTo(Math.cos(a0)*radius,Math.sin(a0)*radius);
+    sh.absarc(0,0,radius,a0,a1,false);
+    sh.lineTo(-.055,.114);sh.lineTo(.014,.074);sh.lineTo(-.018,.025);
+    sh.lineTo(.074,-.026);sh.lineTo(.042,-.081);sh.lineTo(.123,-.097);
+    sh.closePath();return sh;
+  }
+  function shardMesh(shape,depth,mat,z){
+    const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:36}),mat);
+    mesh.position.z=z;mesh.castShadow=true;relic.add(mesh);return mesh;
+  }
+  shardMesh(shardShape(rOuter),.045,brass,-.036);
+  shardMesh(shardShape(rInner),.012,ivory,.010);
+  const rimShape=new THREE.Shape();
+  rimShape.moveTo(rOuter*Math.cos(a0),rOuter*Math.sin(a0));rimShape.absarc(0,0,rOuter,a0,a1,false);
+  rimShape.lineTo(rInner*Math.cos(a1),rInner*Math.sin(a1));rimShape.absarc(0,0,rInner,a1,a0,true);rimShape.closePath();
+  shardMesh(rimShape,.018,edgeMat,.013);
+  for(let i=0;i<12;i++){
+    const ang=Math.PI/2-i*Math.PI/6;if(ang<a0+.08||ang>a1-.08)continue;
+    const mark=new THREE.Mesh(new THREE.BoxGeometry(.012,.035,.009),dark);
+    mark.position.set(.190*Math.cos(ang),.190*Math.sin(ang),.029);mark.rotation.z=ang-Math.PI/2;relic.add(mark);
+  }
+  const gear=new THREE.Group();gear.position.set(.083,.067,-.045);relic.add(gear);
+  const cog=new THREE.Mesh(new THREE.CylinderGeometry(.078,.078,.018,24),edgeMat);cog.rotation.x=Math.PI/2;gear.add(cog);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6, tooth=new THREE.Mesh(new THREE.BoxGeometry(.026,.021,.019),brass);
+    tooth.position.set(.082*Math.cos(a),.082*Math.sin(a),0);tooth.rotation.z=a;gear.add(tooth);
+  }
+  const hub=new THREE.Mesh(new THREE.TorusGeometry(.031,.008,8,18),brass);hub.position.z=-.015;gear.add(hub);
+  const crackPts=[V(.16,.18,.025),V(.115,.14,.025),V(.13,.103,.025),V(.07,.075,.025),V(.08,.039,.025)];
+  relic.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(crackPts),new THREE.LineBasicMaterial({color:0x3b3028})));
+  relic.scale.setScalar(1.13);
+
+  // Keep the existing story and solution, but reveal the fragment from the
+  // open side of the console, with the final dialogue framed above its edge.
+  const priorSolve=solvePuzzle;
+  solvePuzzle=function(){
+    const priorFilm=film;
+    film=function(shots,duration,done,motion){
+      return priorFilm([
+        pose(8.45,3.8,-.45,7,2.55,-3.55),
+        pose(7.55,3.55,-1.55,7,3.03,-3.23),
+        pose(7.35,3.18,-2.02,7.05,3.05,-3.23),
+        pose(7.10,3.14,-2.23,7.07,3.09,-3.23)
+      ],duration,done,motion);
+    };
+    try{return priorSolve();}finally{film=priorFilm;}
+  };
+  $('puzzleCheck').onclick=solvePuzzle;
   window.TIME_FRACTURE_NPC_AIM=()=>({cast:npcState.map(n=>n.c.id),target:tfFpsExploring()?aimedTarget()?.id||null:null,desktop:tfFpsDesktop});
 })();
