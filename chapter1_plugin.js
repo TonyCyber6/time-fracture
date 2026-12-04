@@ -1877,10 +1877,13 @@ takeHomeWatch=function(...args){
  tfWatchInspectActive=true;tfWatchInspectF=0;tfWatchInspectStart=performance.now();
  tfChestScene='';tfChestProp(tfChestCarry);lidPivot.rotation.x=-1.30;
  tfChestWatchFlat();bedroomWatch.visible=true;tfCh1BoxFill.visible=true;
+ // Frame from the watch-hand side, not through the raised lid.
+ tfChestActor(0,0,1);
+ const viewSide=tfChestSideSign('R');
  cinema.shots=[
   pose(162.19,2.55,3.55,162.34,1.40,2.55),
-  pose(162.92,2.47,3.67,162.32,1.56,2.55),
-  pose(163.06,2.25,3.41,162.33,1.78,2.55)
+  pose(161.96,2.55,2.55+viewSide*1.88,162.26,1.55,2.55+viewSide*.12),
+  pose(162.12,2.42,2.55+viewSide*1.42,162.28,1.72,2.55+viewSide*.22)
  ];
  const motion=cinema.motion,done=cinema.done;
  cinema.motion=f=>{if(motion)motion(f);tfWatchInspectF=f;};
@@ -1893,24 +1896,48 @@ tfRigOnRender=function(){
   if(!photoRoom.visible||!haveWatch||!heldWatch)tfWatchInspectActive=false;
   return tfWatchContactOldRender();
  }
- tfChestHideInserts();tfChestProp(tfChestCarry);lidPivot.rotation.x=-1.30;
+ tfChestHideInserts();
+ const f=tfWatchInspectF;
+ const reach=soft(f/.29),raise=soft((f-.29)/.52);
+ // Lower the box as the watch rises, preserving the supporting hand.
+ tfChestProp(tfChestCarry.clone().add(tfChestV(-.10*raise,-.24*raise,0)));
+ lidPivot.rotation.x=-1.30;
  tfChestActor(0,0,1);
  tfChestGrip('L',1);
  hero.updateMatrixWorld(true);woodenBox.updateWorldMatrix(true,true);
- const f=tfWatchInspectF,sign=tfChestSideSign('R');
- const reach=soft(f/.29),raise=soft((f-.29)/.52);
- const takeDir=tfChestV(.70,0,-sign*.72).normalize();
- const raisedDir=tfChestV(.24,.91,-sign*.34).normalize();
+ const sign=tfChestSideSign('R');
+ const takeDir=tfChestV(.80,0,-sign*.60).normalize();
+ const raisedDir=tfChestV(.94,.12,sign*.30).normalize();
  const dir=takeDir.clone().lerp(raisedDir,raise).normalize();
+ const normal=tfChestV(0,1,0).lerp(tfChestV(-.10,.80,sign*.59).normalize(),raise);
+ normal.addScaledVector(dir,-normal.dot(dir)).normalize();
  const flatCenter=bedroomWatch.getWorldPosition(tfChestV(0,0,0));
- const raisedCenter=tfChestV(162.48,1.80,2.55+sign*.14);
+ const raisedCenter=tfChestV(162.29,1.77,2.55+sign*.37);
  const center=flatCenter.clone().lerp(raisedCenter,raise);
- const palm=center.clone().addScaledVector(dir,-.10);
+ const palm=center.clone().addScaledVector(normal,-.061);
  const sidePalm=woodenBox.localToWorld(tfChestV(sign*.655,.19,.12));
  const sideDir=tfChestV(0,-.66,-.75).transformDirection(woodenBox.matrixWorld);
  tfChestPalm('R',sidePalm.lerp(palm,reach),sideDir.lerp(dir,reach).normalize(),1);
- tfActAim('Neck','Head',tfChestV(.94,-.28+.16*raise,sign*.08));
+ // Keep the neck upright rather than folding the head into the chest.
+ tfActAim('Neck','Head',tfChestV(.17,1,sign*.075).normalize());
  hero.updateMatrixWorld(true);
+ // Roll the actual wrist into a palm-up pose.
+ const rightWrist=tfGetImportedBone('Wrist.R');
+ const rightMiddle=tfGetImportedBone('Middle1.R');
+ const rightThumb=tfGetImportedBone('Thumb1.R')||tfGetImportedBone('Thumb2.R');
+ if(rightWrist&&rightMiddle&&rightThumb&&reach>.01){
+  const wp=rightWrist.getWorldPosition(tfChestV(0,0,0));
+  const axis=rightMiddle.getWorldPosition(tfChestV(0,0,0)).sub(wp).normalize();
+  const thumb=rightThumb.getWorldPosition(tfChestV(0,0,0)).sub(wp);
+  const up=thumb.cross(axis).normalize();
+  const desired=normal.clone().addScaledVector(axis,-normal.dot(axis)).normalize();
+  if(up.lengthSq()>.01&&desired.lengthSq()>.01){
+   const angle=Math.atan2(axis.dot(up.clone().cross(desired)),up.dot(desired))*reach;
+   const localAxis=axis.clone().applyQuaternion(rightWrist.getWorldQuaternion(new THREE.Quaternion()).invert());
+   rightWrist.rotateOnAxis(localAxis,angle);
+   hero.updateMatrixWorld(true);
+  }
+ }
  if(f<.29){
   bedroomWatch.visible=true;heldWatch.visible=false;
   return;
@@ -1919,13 +1946,12 @@ tfRigOnRender=function(){
  const wrist=tfGetImportedBone('Wrist.R')||hero.userData.hands[1];
  const middle=tfGetImportedBone('Middle1.R');
  if(!wrist)return;
- // Grip the bottom rim: the center is just beyond the actual knuckles.
- const anchor=middle?middle.getWorldPosition(tfChestV(0,0,0)):wrist.getWorldPosition(tfChestV(0,0,0));
- const actualDir=middle?anchor.clone().sub(wrist.getWorldPosition(tfChestV(0,0,0))).normalize():dir;
- const watchCenter=anchor.clone().addScaledVector(actualDir,.085);
- // Face starts horizontal, then tilts toward the over-the-shoulder camera.
- const normal=tfChestV(0,1,0).lerp(tfChestV(.18,.40,.90).normalize(),raise);
+ // Support the watch over the palm rather than beyond the fingertips.
+ const wristWorld=wrist.getWorldPosition(tfChestV(0,0,0));
+ const anchor=middle?middle.getWorldPosition(tfChestV(0,0,0)):wristWorld.clone().addScaledVector(dir,.09);
+ const actualDir=anchor.clone().sub(wristWorld).normalize();
  normal.addScaledVector(actualDir,-normal.dot(actualDir)).normalize();
+ const watchCenter=wristWorld.clone().lerp(anchor,.76).addScaledVector(normal,.061);
  const x=actualDir.clone().cross(normal).normalize();
  const rotation=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,actualDir,normal));
  if(heldWatch.parent!==wrist)wrist.add(heldWatch);
@@ -1933,7 +1959,7 @@ tfRigOnRender=function(){
  heldWatch.position.copy(wrist.worldToLocal(watchCenter));
  heldWatch.quaternion.copy(wrist.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(rotation));
  const scale=wrist.getWorldScale(tfChestV(0,0,0));
- const size=tfChestScale*.75;
+ const size=tfChestScale*.66;
  heldWatch.scale.set(size/Math.abs(scale.x),size/Math.abs(scale.y),size/Math.abs(scale.z));
  // Rotate the visible hand around the dial center, counterclockwise.
  if(tfWatchDetailedHand){
