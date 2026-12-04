@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>TIME FRACTURE · Loading</title><style>html,body{height:100%;margin:0;background:#080d15;color:#e3e9ea;font-family:Arial,sans-serif;display:grid;place-items:center}#status{padding:30px;max-width:560px;text-align:center;line-height:1.7}h1{font-weight:400;letter-spacing:.15em}p{color:#b5cbcf}</style></head><body><main id="status"><h1>TIME FRACTURE</h1><p>Opening the cinematic adventure…</p></main><script>
 (async function(){
- const [base,upgrade,ending,npcAim]=await Promise.all([fetch('./base.html',{cache:'no-cache'}),fetch('./chapter1_plugin.js?v=stone-age-grounded-v3-20261204',{cache:'no-cache'}),fetch('./ending_plugin.js?v=watch-void-v3-20261204',{cache:'no-cache'}),fetch('./npc_aim_plugin.js?v=held-spear-discovery-v2-20261204',{cache:'no-cache'})]);
+ const [base,upgrade,ending,npcAim]=await Promise.all([fetch('./base.html',{cache:'no-cache'}),fetch('./chapter1_plugin.js?v=stone-age-grounded-v3-20261204',{cache:'no-cache'}),fetch('./ending_plugin.js?v=watch-void-v3-20261204',{cache:'no-cache'}),fetch('./npc_aim_plugin.js?v=stone-age-grip-seals-fragment-v3-20261204',{cache:'no-cache'})]);
  if(!base.ok||!upgrade.ok||!ending.ok||!npcAim.ok)throw Error('Game files unavailable. Reload to try again.');
  const [html,patch,finale,castAim]=await Promise.all([base.text(),upgrade.text(),ending.text(),npcAim.text()]);
  const marker='finishUltraSetup();\n\nlet last=performance.now()';
