@@ -2000,6 +2000,25 @@ for(const o of [tfCaveCrown,tfCaveLoop]){
  o.castShadow=true;o.userData.action='watch';clickable.push(o);
 }
 let tfCaveArrival=null;
+let tfCaveIdleAction=null;
+// Stop locomotion explicitly; a fading or previously paused action must not
+// keep moving the feet once the arrival reaches its destination.
+function tfCavePlantIdle(){
+ resetActing(hero);
+ if(!tfImportedHero.ready)return;
+ const actions=tfImportedHero.actions;
+ const idle=actions.Idle_Neutral||actions.Idle||Object.entries(actions).find(([n])=>/idle/i.test(n))?.[1];
+ if(!idle){tfImportedHero.mixer.stopAllAction();tfImportedHero.current='';return;}
+ if(tfCaveIdleAction!==idle||!idle.isRunning()&&!idle.paused){
+  tfImportedHero.mixer.stopAllAction();
+  idle.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();
+  idle.time=Math.min(.15,idle.getClip().duration*.25);
+  idle.paused=true;
+  tfImportedHero.current=idle.getClip().name;
+  tfCaveIdleAction=idle;
+ }
+ tfImportedHero.mixer.update(0);
+}
 const tfCaveWalkFrom=new THREE.Vector3(-.25,0,7.20);
 const tfCaveWalkTo=new THREE.Vector3(.70,0,4.92);
 const tfCaveWalkHeading=Math.atan2(tfCaveWalkTo.x-tfCaveWalkFrom.x,tfCaveWalkTo.z-tfCaveWalkFrom.z);
@@ -2014,6 +2033,7 @@ film=function(shots,duration,done,motion){
  resetActing(hero);
  if(tfImportedHero.ready&&tfHumanModelRestOffset!==null)
   tfImportedHero.visual.position.y=tfHumanModelRestOffset;
+ tfCaveIdleAction=null;
  const arrival={progress:0,finished:false};
  tfCaveArrival=arrival;
  return tfCaveArrivalFilm([
@@ -2023,6 +2043,7 @@ film=function(shots,duration,done,motion){
  ],6.5,()=>{
   arrival.finished=true;arrival.progress=1;
   hero.position.copy(tfCaveWalkTo);hero.rotation.set(0,tfCaveWatchHeading,0);
+  tfCavePlantIdle();
   if(done)done();
  },f=>{
   arrival.progress=f;
@@ -2053,10 +2074,13 @@ tfHeroUpdate=function(dt){
  const actions=tfImportedHero.actions;
  const names=Object.keys(actions);
  const walk=names.find(n=>/^walk$/i.test(n))||names.find(n=>/walk/i.test(n));
- const idle=actions.Idle_Neutral?'Idle_Neutral':actions.Idle?'Idle':names.find(n=>/idle/i.test(n));
- const name=walking&&walk?walk:idle;
- if(name)tfHeroPlayAction(name,.14);
- if(walk&&actions[walk])actions[walk].setEffectiveTimeScale(.72);
+ if(!walking||!walk){tfCavePlantIdle();return;}
+ if(tfCaveIdleAction||tfImportedHero.current!==walk){
+  tfImportedHero.mixer.stopAllAction();
+  actions[walk].reset().setEffectiveWeight(1).setEffectiveTimeScale(.72).play();
+  tfImportedHero.current=walk;
+  tfCaveIdleAction=null;
+ }
  tfImportedHero.mixer.update(Math.min(.060,Math.max(0,dt)));
 };
 const tfCavePreviousRender=tfRigOnRender;
@@ -2071,10 +2095,11 @@ tfRigOnRender=function(){
 };
 const tfCavePreviousExplore=enterExplore;
 enterExplore=function(...args){
- tfCaveArrival=null;
+ if(tfCaveArrival){tfCavePlantIdle();if(tfCaveIdleAction)tfCaveIdleAction.paused=false;}
+ tfCaveArrival=null;tfCaveIdleAction=null;
  return tfCavePreviousExplore(...args);
 };
 const tfCavePreviousIntro=intro;
-intro=function(...args){tfCaveArrival=null;return tfCavePreviousIntro(...args);};
+intro=function(...args){if(tfCaveIdleAction)tfCaveIdleAction.paused=false;tfCaveArrival=null;tfCaveIdleAction=null;return tfCavePreviousIntro(...args);};
 $('start').onclick=intro;
 console.info('TIME FRACTURE: Stone Age walking arrival and grounded pocket watch');
