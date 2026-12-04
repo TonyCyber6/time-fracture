@@ -519,21 +519,191 @@
     return renderWithGrip(sc,cam);
   };
 
-  // Keep the existing story and solution, but reveal the fragment from the
-  // open side of the console, with the final dialogue framed above its edge.
+  // Explicit Stone Age blocking. The imported hero faces local +Z.
+  let stoneShot='',stoneWalk=false,hunterPinned=false;
+  const face=(actor,x,z)=>{actor.rotation.y=Math.atan2(x-actor.position.x,z-actor.position.z);};
+  const step=(f,a,b)=>soft(Math.max(0,Math.min(1,(f-a)/(b-a))));
+  const previousHeroMotion=tfHeroUpdate;
+  tfHeroUpdate=function(dt){
+    if(!stoneShot||!document.body.classList.contains('in-cave'))return previousHeroMotion(dt);
+    if(!tfImportedHero.ready)return;
+    tfHeroPlayAction(stoneWalk&&state==='film'?'Walk':'Idle',.12);
+    tfImportedHero.mixer.update(Math.min(.06,Math.max(0,dt)));
+  };
+  const previousResume=resumeExplore;
+  resumeExplore=function(...args){stoneShot='';stoneWalk=false;return previousResume(...args);};
   const priorSolve=solvePuzzle;
   solvePuzzle=function(){
     const priorFilm=film;
     film=function(shots,duration,done,motion){
+      stoneShot='fragment';stoneWalk=false;
+      hero.position.set(6.85,0,-1.68);face(hero,7,-3.23);resetActing(hero);
       return priorFilm([
-        pose(8.45,3.8,-.45,7,2.55,-3.55),
-        pose(7.55,3.55,-1.55,7,3.03,-3.23),
-        pose(7.35,3.18,-2.02,7.05,3.05,-3.23),
-        pose(7.10,3.14,-2.23,7.07,3.09,-3.23)
-      ],duration,done,motion);
+        pose(9.15,3.05,.25,7,2.28,-2.45),
+        pose(8.75,2.95,-.85,7,2.43,-2.72),
+        pose(8.15,3.22,-1.55,7,2.72,-2.94),
+        pose(7.75,3.32,-1.95,7,3.03,-3.23)
+      ],duration,done,f=>{
+        hero.position.set(6.85,0,-1.68);face(hero,7,-3.23);
+        if(motion)motion(f);
+      });
     };
     try{return priorSolve();}finally{film=priorFilm;}
   };
   $('puzzleCheck').onclick=solvePuzzle;
+  // The portal remains in the clear central aisle; the rockfall is off to its left.
+  rift.position.set(0,1.95,8.2);
+  rescueRocks.position.set(-4.45,0,5.65);
+  const rocks=rescueRocks.children.map((rock,i)=>({
+    rock,landing:V((i%3)*.48-.45,i>=3?.51:.28,.38+(i%2)*.38),
+    rotation:rock.rotation.clone(),delay:.21+i*.042
+  }));
+  for(const {rock} of rocks)rock.scale.setScalar(.70);
+  const droppedSpear=new THREE.Group();
+  const fallenShaft=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,2.25,8),spear.material);
+  const fallenPoint=new THREE.Mesh(new THREE.ConeGeometry(.19,.46,5),spearhead.material);
+  fallenPoint.position.y=1.33;droppedSpear.add(fallenShaft,fallenPoint);caveWorld.add(droppedSpear);
+  droppedSpear.position.set(-3.65,.09,5.15);droppedSpear.rotation.set(Math.PI/2,0,-.4);droppedSpear.visible=false;
+  function setPinned(pinned){
+    hunterPinned=pinned;
+    const n=npcState.find(n=>n.c.kind==='hunter');
+    if(n?.heldSpear)n.heldSpear.group.visible=!pinned;
+    else {spear.visible=!pinned;spearhead.visible=!pinned;}
+    droppedSpear.visible=pinned;
+  }
+  const oldGripRender=renderer.render.bind(renderer);
+  renderer.render=function(sc,cam){
+    if(document.body.classList.contains('in-cave')&&hunterPinned){
+      const n=npcState.find(n=>n.c.kind==='hunter');
+      if(n?.heldSpear)n.heldSpear.group.visible=false;
+    }
+    if(stoneShot==='fragment'&&hero.visible&&tfImportedHero.ready){
+      // Aim the real rig's neck toward the raised watch fragment.
+      const neck=tfGetImportedBone('Neck'),head=tfGetImportedBone('Head');
+      if(neck&&head){
+        hero.updateMatrixWorld(true);
+        const toward=relic.position.clone().sub(head.getWorldPosition(V())).normalize();
+        tfActAim('Neck','Head',V(toward.x*.22,1+toward.y*.28,toward.z*.22));
+      }
+    }
+    return oldGripRender(sc,cam);
+  };
+  const oldStoneWorld=setWorld;
+  setWorld=function(which,...args){
+    if(which!=='cave'){
+      stoneShot='';stoneWalk=false;setPinned(false);rescueRocks.visible=false;
+      hunter.rotation.x=hunter.rotation.z=0;hunter.position.y=0;
+    }
+    return oldStoneWorld(which,...args);
+  };
+  escapeChoice=function(){
+    if(!solved||stoneShot==='rockfall'||stoneShot==='portal')return;
+    // The encounter is optional. A player who solved without inspecting the
+    // campfire goes straight through, with no forced rescue and no penalty.
+    if(!metHunter){
+      choice=null;
+      hunter.visible=false;rescueRocks.visible=false;setPinned(false);
+      return jumpToMedieval();
+    }
+    stoneShot='rockfall';stoneWalk=false;
+    hero.visible=true;hunter.visible=true;rift.visible=true;
+    hero.position.set(-.85,0,3.25);face(hero,-4.45,5.65);
+    hunter.position.set(-4.45,0,5.65);face(hunter,hero.position.x,hero.position.z);
+    hunter.rotation.x=hunter.rotation.z=0;setPinned(false);resetActing(hunter);
+    rescueRocks.visible=true;
+    for(const {rock,landing,rotation} of rocks){
+      rock.position.copy(landing);rock.position.y+=4.2;rock.rotation.copy(rotation);rock.visible=false;
+    }
+    film([
+      pose(-.25,2.75,1.85,-3.4,1.6,5.5),
+      pose(-1.95,2.45,2.85,-4.45,1.45,5.65),
+      pose(-1.75,1.85,3.8,-4.45,.90,5.75),
+      pose(-.55,2.6,2.1,-2.65,1.45,6.25)
+    ],5.8,()=>{
+      setPinned(true);
+      showDialog([
+        {who:'Protagonist',text:'The cave is collapsing!'},
+        {who:'Protagonist',text:'He is trapped. What should I do?'},
+        {who:'Your decision',text:'What will you do?',options:[
+          {text:'Help the hunter, then escape',action:()=>choice='help',next:ending},
+          {text:'Go through the fracture now',action:()=>choice='leave',next:ending}
+        ]}
+      ]);
+    },f=>{
+      const fall=step(f,.28,.62);
+      hunter.position.set(-4.45,-.12*fall,5.65);
+      hunter.rotation.z=-.88*fall;
+      if(f>.28)setPinned(true);
+      for(const {rock,landing,rotation,delay} of rocks){
+        const p=Math.max(0,Math.min(1,(f-delay)/.24));
+        rock.visible=f>=delay;
+        rock.position.copy(landing);rock.position.y+=4.2*(1-p*p);
+        rock.rotation.set(rotation.x+p*.85,rotation.y+p*1.3,rotation.z+p*.65);
+      }
+    });
+  };
+  ending=function(){
+    const help=choice==='help';
+    stoneShot='rescue';stoneWalk=false;hero.visible=true;hunter.visible=true;
+    hero.position.set(-.85,0,3.25);face(hero,-4.45,5.65);
+    if(!help){
+      return showDialog([{who:'Protagonist',text:'I am sorry. I do not know what the watch will do if I stay.'}],jumpToMedieval);
+    }
+    film([
+      pose(-.65,2.45,2.1,-3.1,1.2,5.4),
+      pose(-1.45,2.2,3.25,-3.95,1.1,5.75),
+      pose(-1.9,2.0,4.0,-4.1,1.35,5.75)
+    ],6.3,()=>{
+      setPinned(false);hunter.rotation.z=0;hunter.position.y=0;
+      showDialog([
+        {who:'Protagonist',text:'There. You are free.'},
+        {who:'Narrator',text:'The hunter gives you a small carved token, then points toward the fracture.'},
+        {who:'Protagonist',text:'Thank you. I hope we meet again.'}
+      ],jumpToMedieval);
+    },f=>{
+      const walk=step(f,0,.35);
+      hero.position.set(-.85-2.35*walk,0,3.25+1.6*walk);
+      face(hero,-4.45,5.65);stoneWalk=f<.35;
+      const move=step(f,.36,.72);
+      for(const {rock,landing} of rocks){
+        rock.position.copy(landing);
+        rock.position.x-=move*(.75+Math.abs(landing.x));rock.position.z+=move*.5;
+      }
+      const rise=step(f,.64,.95);
+      hunter.rotation.z=-.88*(1-rise);hunter.position.y=-.12*(1-rise);
+      if(rise>.96)setPinned(false);
+      if(f>.35&&f<.76){
+        const p=step(f,.35,.48)*(1-step(f,.64,.76));
+        hero.userData.limbs[1].rotation.x=-.85*p;
+        if(tfImportedHero.ready){
+          tfActAim('UpperArm.R','LowerArm.R',tfActDir(-.14,-.4,.9));
+          tfActAim('LowerArm.R','Wrist.R',tfActDir(.10,-.2,1));
+        }
+      }
+    });
+  };
+  jumpToMedieval=function(){
+    try{localStorage.setItem('timefracture_ch1_choice',JSON.stringify({hunter:choice,trust:hunterTrust,completed:new Date().toISOString()}));}catch(e){}
+    stoneShot='portal';stoneWalk=true;hero.visible=true;resetActing(hero);
+    hero.position.set(0,0,4.65);face(hero,0,8.2);
+    rift.visible=true;
+    chapterCard('THE NEXT FRACTURE',2600);
+    film([
+      pose(2.05,2.55,3.25,0,1.48,5.9),
+      pose(2.0,2.35,4.2,0,1.55,6.9),
+      pose(1.85,2.25,5.15,0,1.65,8.2),
+      pose(1.6,2.2,5.55,0,1.65,8.2)
+    ],4.7,()=>{
+      stoneWalk=false;hero.visible=false;
+      $('fade').style.background='#b0e8ff';$('fade').style.opacity='1';
+      setTimeout(()=>{stoneShot='';stoneWalk=false;medievalArrival();$('fade').style.opacity='0';},550);
+    },f=>{
+      hero.position.set(0,0,4.65+3.68*Math.min(1,f/.93));
+      hero.rotation.set(0,0,0);
+      stoneWalk=f<.93;
+      portalLight.intensity=11+4*f;
+      if(f>.89){$('fade').style.background='#b0e8ff';$('fade').style.opacity=String(step(f,.89,1));}
+    });
+  };
   window.TIME_FRACTURE_NPC_AIM=()=>({cast:npcState.map(n=>({id:n.c.id,fixedGrip:!!n.heldSpear?.fixedGrip})),target:tfFpsExploring()?aimedTarget()?.id||null:null,desktop:tfFpsDesktop,watchPieces:shownCount,portal:rift.position.toArray()});
 })();
