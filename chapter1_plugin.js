@@ -2085,32 +2085,57 @@ function tfCaveSeatedPose(f){
  }
  hero.updateMatrixWorld(true);
 }
+// Own the time-jump entry point rather than guessing which film is playing.
 const tfCaveArrivalFilm=film;
-film=function(shots,duration,done,motion){
- if(!document.body.classList.contains('in-cave')||Math.abs(duration-6.5)>.01)
-  return tfCaveArrivalFilm(shots,duration,done,motion);
+let tfCaveTravelPending=false;
+travelToCave=function(){
+ if(tfCaveTravelPending||tfCaveArrival)return;
+ tfCaveTravelPending=true;
  tfCaveClearArrival();
- tfCaveGroundWatch();
- hero.visible=true;
- tfCaveArrival={progress:0};
- tfCaveSeatedPose(0);
- return tfCaveArrivalFilm([
+ ch1TravelSound();ch1WarpTo(1);ch1WatchSequence=false;ch1Ambient(false);
+ if(ch1OldExposure!==null){renderer.toneMappingExposure=ch1OldExposure;ch1OldExposure=null;}
+ $('watchCloseup').classList.remove('active');
+ $('watchCloseup').classList.add('hidden');
+ $('dialog').classList.add('hidden');
+ cinema=null;state='film';document.body.classList.add('cinematic');
+ $('fade').style.opacity='1';
+ tfMotionVelocity.set(0,0,0);
+ tfMotionKeys.forEach(k=>keys[k]=false);
+ setTimeout(()=>{
+  if(!tfCaveTravelPending)return;
+  tfCaveTravelPending=false;
+  setWorld('cave');
+  roomFill.intensity=2.7;bedroomLamp.intensity=5;centralLight.intensity=2.3;
+  if(heldWatch){if(heldWatch.parent)heldWatch.parent.remove(heldWatch);heldWatch=null;}
+  tfWatchInspectActive=false;
+  hunter.position.set(-12,0,-4);
+  $('watch').classList.remove('hidden');$('watchstatus').textContent='— inactive';
+  $('hint').textContent='Only nearby objects can be inspected. Follow the firelight and cave symbols.';
+  chapterCard('CHAPTER ONE · THE STONE AGE',2200);
+  tfCaveGroundWatch();
+  hero.visible=true;
+  tfCaveArrival={progress:0};
+  tfCaveSeatedPose(0);
+  $('fade').style.opacity='0';ch1WarpTo(0);
+  tfCaveArrivalFilm([
   pose(3.65,2.60,5.05,0,.72,8),
   pose(2.65,1.78,5.95,0,.80,8),
   pose(3.20,2.18,6.00,0,1.12,8)
  ],7.2,()=>{
   tfCaveSeatedPose(1);
-  // No walk-to-watch or blocking arrival dialogue: control returns at the
-  // exact standing location, facing into the cave.
+  // First-person control begins at the same spot, never at the watch.
   enterExplore();
  },f=>{
-  if(tfCaveArrival)tfCaveArrival.progress=f;
-  if(!tfImportedHero.ready)tfCaveSeatedPose(f);
+  if(tfCaveArrival){
+   tfCaveArrival.progress=f;
+   tfCaveSeatedPose(f);
+  }
  });
+ },670);
 };
 const tfCavePreviousHeroUpdate=tfHeroUpdate;
 tfHeroUpdate=function(dt){
- if(tfCaveArrival&&cinema&&document.body.classList.contains('in-cave')){
+ if(tfCaveArrival){
   if(tfImportedHero.ready)tfCaveSampleNeutral();
   return;
  }
@@ -2120,7 +2145,8 @@ const tfCavePreviousRender=tfRigOnRender;
 tfRigOnRender=function(){
  const cave=document.body.classList.contains('in-cave');
  if(cave)tfCaveGroundWatch();
- if(cave&&tfCaveArrival&&cinema&&hero.visible){
+ if(cave&&tfCaveArrival){
+  hero.visible=true;
   tfCaveSeatedPose(tfCaveArrival.progress);
   return;
  }
@@ -2136,6 +2162,6 @@ enterExplore=function(...args){
  return tfCavePreviousExplore(...args);
 };
 const tfCavePreviousIntro=intro;
-intro=function(...args){tfCaveClearArrival();return tfCavePreviousIntro(...args);};
+intro=function(...args){tfCaveTravelPending=false;tfCaveClearArrival();return tfCavePreviousIntro(...args);};
 $('start').onclick=intro;
-console.info('TIME FRACTURE: seated dazed Stone Age arrival, planted stand and immediate exploration');
+console.info('TIME FRACTURE: explicit seated Stone Age arrival v2; walking disabled throughout recovery');
