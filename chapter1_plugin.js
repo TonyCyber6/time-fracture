@@ -1254,3 +1254,198 @@ renderer.render=function(sceneObject,viewCamera){
  return tfRigOriginalRenderer(sceneObject,viewCamera);
 };
 console.info('TIME FRACTURE: true armature reach for wooden box enabled');
+
+
+
+// December 4: fixed Detailed quality, sliding navigation, and pose-driven skeletal cinematics.
+applyGraphicsLevel(2);
+const tfDetailButton=$('qualityToggle');
+tfDetailButton.onclick=null;
+tfDetailButton.disabled=true;
+tfDetailButton.title='Detailed graphics are always enabled';
+tfDetailButton.style.opacity='1';
+tfDetailButton.textContent='Graphics: Detailed';
+
+// Small movement steps plus independent axis resolution preserve the tangent
+// when walking into a wall. No changes to chapter layouts or interact targets.
+const tfMotionKeys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
+const tfMotionVelocity=new THREE.Vector3();
+let tfMotionLastState='';
+function tfMotionValid(p,s){
+ if(s==='homeExplore')return homeNav(p);
+ if(s==='medievalExplore')return castleNav(p);
+ if(s==='warExplore')return warNav(p);
+ if(s==='futureExplore')return futureNav(p);
+ if(s==='bedroomExplore')return p.x>=74.7&&p.x<=85.3&&p.z>=-4.9&&p.z<=4.9;
+ return p.x>=-12&&p.x<=12&&p.z>=-11&&p.z<=11;
+}
+function tfSlideStep(p,dx,dz,valid){
+ const q=p.clone();
+ if(valid(q.set(p.x+dx,p.y,p.z+dz))){p.copy(q);return;}
+ // Check each axis from the latest accepted location. When an axis hits a
+ // boundary, retain the safe part of that step, rather than snapping back.
+ const axis=(k,delta)=>{
+  if(Math.abs(delta)<1e-8)return;
+  q.copy(p);q[k]+=delta;
+  if(valid(q)){p.copy(q);return;}
+  let lo=0,hi=1;
+  for(let i=0;i<9;i++){const mid=(lo+hi)/2;q.copy(p);q[k]+=delta*mid;if(valid(q))lo=mid;else hi=mid;}
+  if(lo>0){p[k]+=delta*lo;}
+ };
+ if(Math.abs(dx)>=Math.abs(dz)){axis('x',dx);axis('z',dz);}
+ else{axis('z',dz);axis('x',dx);}
+}
+function tfSmoothNavigation(dt){
+ if(!tfFpsStates.has(state)){tfMotionVelocity.set(0,0,0);tfMotionLastState='';return;}
+ if(tfMotionLastState!==state){tfMotionVelocity.set(0,0,0);tfMotionLastState=state;}
+ const h=Math.max(0,Math.min(.08,dt));
+ const f=Number(!!(keys.w||keys.arrowup))-Number(!!(keys.s||keys.arrowdown));
+ const r=Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft));
+ const desired=new THREE.Vector3(-Math.sin(yaw)*f+Math.cos(yaw)*r,0,-Math.cos(yaw)*f-Math.sin(yaw)*r);
+ if(desired.lengthSq()>0)desired.normalize().multiplyScalar(4.2);
+ const blend=1-Math.exp(-h*(desired.lengthSq()>0?22:32));
+ tfMotionVelocity.lerp(desired,blend);
+ if(tfMotionVelocity.lengthSq()<.0004)tfMotionVelocity.set(0,0,0);
+ const dx=tfMotionVelocity.x*h,dz=tfMotionVelocity.z*h;
+ const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.035));
+ const start=player.clone();
+ for(let i=0;i<n;i++)tfSlideStep(player,dx/n,dz/n,p=>tfMotionValid(p,state));
+ // Remove blocked velocity so reversing direction is immediate.
+ if(Math.abs(player.x-start.x)<Math.abs(dx)*.1)tfMotionVelocity.x=0;
+ if(Math.abs(player.z-start.z)<Math.abs(dz)*.1)tfMotionVelocity.z=0;
+}
+const tfBeforeSmoothUpdate=update;
+update=function(dt,t,cinematicDt=dt){
+ if(!tfFpsStates.has(state)){tfSmoothNavigation(dt);return tfBeforeSmoothUpdate(dt,t,cinematicDt);}
+ tfSmoothNavigation(dt);
+ const saved=tfMotionKeys.map(k=>keys[k]);
+ tfMotionKeys.forEach(k=>keys[k]=false);
+ try{return tfBeforeSmoothUpdate(dt,t,cinematicDt);}
+ finally{tfMotionKeys.forEach((k,i)=>{if(saved[i]===undefined)delete keys[k];else keys[k]=saved[i];});}
+};
+window.addEventListener('blur',()=>tfMotionVelocity.set(0,0,0));
+
+// The old animation mixer played standing Idle even when the entire root
+// was lying on a bed. Sample the neutral skeletal clip for custom acting,
+// then solve joints in character-relative coordinates after the film motion.
+function tfActMode(){
+ if(!hero.visible||homePhase!=='opening'||!photoRoom.visible)return '';
+ if(cinema&&Math.abs(cinema.duration-6.1)<.01&&!boxFound)return 'rest';
+ if(cinema&&Math.abs(cinema.duration-4.5)<.01&&!boxFound)return 'rise';
+ if(cinema&&Math.abs(cinema.duration-8.4)<.01&&boxFound)return 'pickup';
+ if(state==='dialog'&&!boxFound&&!haveWatch)return 'rest';
+ if(state==='dialog'&&boxFound&&!haveWatch)return 'carry';
+ return '';
+}
+const tfOldHeroMotion=tfHeroUpdate;
+let tfActLast='';
+tfHeroUpdate=function(dt){
+ if(!tfImportedHero.ready)return;
+ const mode=tfActMode();
+ const action=tfImportedHero.actions.Idle_Neutral||tfImportedHero.actions.Idle;
+ if(!mode||!action){tfActLast='';return tfOldHeroMotion(dt);}
+ if(mode!==tfActLast||tfImportedHero.current!==action.getClip().name){
+  tfImportedHero.mixer.stopAllAction();
+  action.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();
+  tfImportedHero.current=action.getClip().name;
+ }
+ action.time=Math.min(.15,action.getClip().duration*.25);
+ tfImportedHero.mixer.update(0);
+ tfActLast=mode;
+};
+const tfActorV=(x,y,z)=>new THREE.Vector3(x,y,z);
+const tfActorQ=()=>hero.getWorldQuaternion(new THREE.Quaternion());
+function tfActDir(x,y,z){return tfActorV(x,y,z).normalize().applyQuaternion(tfActorQ());}
+function tfActAim(name,child,dir){
+ const a=tfGetImportedBone(name),b=tfGetImportedBone(child);
+ if(!a||!b)return;
+ hero.updateMatrixWorld(true);
+ const from=b.getWorldPosition(tfActorV(0,0,0)).sub(a.getWorldPosition(tfActorV(0,0,0)));
+ tfBoneDelta(a,from,dir.clone());
+ hero.updateMatrixWorld(true);
+}
+function tfActShin(side,dir){
+ const b=tfGetImportedBone('LowerLeg.'+side);
+ if(!b)return;
+ hero.updateMatrixWorld(true);
+ const axis=tfActorV(0,1,0).applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()));
+ tfBoneDelta(b,axis,dir.clone());
+ hero.updateMatrixWorld(true);
+ // The exported feet are independent control bones, not children of shins.
+ const foot=tfGetImportedBone('Foot.'+side);
+ if(foot){
+  const legLength=.432979*b.getWorldScale(tfActorV(0,0,0)).y;
+  const goal=b.getWorldPosition(tfActorV(0,0,0)).addScaledVector(dir,legLength);
+  foot.position.copy(foot.parent.worldToLocal(goal));hero.updateMatrixWorld(true);
+ }
+}
+function tfActLegs(bend,asym=0){
+ for(const side of ['L','R']){
+  const sign=side==='L'?1:-1;
+  const angle=Math.max(0,Math.min(1.35,bend+sign*asym));
+  tfActAim('UpperLeg.'+side,'LowerLeg.'+side,tfActDir(sign*.07,-Math.cos(angle),Math.sin(angle)));
+  tfActShin(side,tfActDir(sign*.025,-Math.cos(angle*.58),-Math.sin(angle*.58)));
+ }
+}
+function tfActArms(relax=0){
+ for(const side of ['L','R']){
+  const sign=side==='L'?1:-1;
+  tfActAim('UpperArm.'+side,'LowerArm.'+side,tfActDir(sign*(.10+.08*relax),-1,.06+.08*relax));
+  tfActAim('LowerArm.'+side,'Wrist.'+side,tfActDir(sign*.035,-1,.10+.12*relax));
+ }
+}
+function tfActGround(){
+ hero.updateMatrixWorld(true);
+ const feet=['L','R'].map(s=>tfGetImportedBone('Foot.'+s)).filter(Boolean);
+ if(feet.length===2){
+  const low=Math.min(...feet.map(b=>b.getWorldPosition(tfActorV(0,0,0)).y));
+  hero.position.y+=Math.max(-.35,Math.min(.35,.10-low));
+  hero.updateMatrixWorld(true);
+ }
+}
+const tfOldRigRender=tfRigOnRender;
+tfRigOnRender=function(){
+ if(!tfImportedHero.ready)return;
+ const mode=tfActMode();
+ if(!mode)return tfOldRigRender();
+ if(tfHumanModelRestOffset===null)tfHumanModelRestOffset=tfImportedHero.visual.position.y;
+ tfImportedHero.visual.position.y=tfHumanModelRestOffset;
+ const f=cinema?Math.max(0,Math.min(1,cinema.elapsed/cinema.duration)):1;
+ if(mode==='rest'){
+  tfActLegs(.035,0);
+  tfActArms(.35);
+ }else if(mode==='rise'){
+  const sit=soft((f-.04)/.43),stand=soft((f-.57)/.39);
+  tfActLegs(1.25*sit*(1-stand),.025*sit*(1-stand));
+  tfActArms(.5*sit*(1-stand));
+  tfActAim('Torso','Chest',tfActDir(0,1,.20*sit*(1-stand)));
+  // Feet settle on carpet only after the legs have swung past the bed.
+  if(f>.80){
+   const originalY=hero.position.y;
+   tfActGround();
+   hero.position.y=originalY+(hero.position.y-originalY)*soft((f-.80)/.18);
+  }
+ }else{
+  const carry=mode==='carry';
+  const crouch=carry?0:soft((f-.05)/.25)*(1-soft((f-.70)/.28));
+  tfActLegs(1.03*crouch,.10*crouch);
+  tfActAim('Abdomen','Torso',tfActDir(0,1,.50*crouch));
+  tfActAim('Torso','Chest',tfActDir(0,1,.80*crouch));
+  tfActArms(.3);
+  tfActGround();
+  const reach=carry?1:soft((f-.16)/.22);
+  if(reach>0){
+   hero.updateMatrixWorld(true);woodenBox.updateWorldMatrix(true,true);
+   const b=woodenBox.position;
+   for(const [side,sign] of [['L',1],['R',-1]]){
+    const wrist=tfGetImportedBone('Wrist.'+side);
+    if(!wrist)continue;
+    const grip=photoRoom.localToWorld(tfActorV(b.x-.20,b.y+.16,b.z+sign*.19));
+    const goal=wrist.getWorldPosition(tfActorV(0,0,0)).lerp(grip,reach);
+    tfRigArmToTarget(tfGetImportedBone('UpperArm.'+side),tfGetImportedBone('LowerArm.'+side),wrist,goal,-sign);
+   }
+  }
+ }
+ hero.updateMatrixWorld(true);
+};
+console.info('TIME FRACTURE: Detailed graphics, wall sliding, neutral rest and articulated rise/reach installed');
