@@ -274,7 +274,7 @@
     routeMap:[-1,2.78,-1.61,1.93,1.26,.22],patch:[0,1.66,-1.05,2.0,1.31,.43],
     watchCase:[0,.75,0,.74,.6,.52],echo:[0,1.6,0,.8,1.5,.8],
     optics:[0,1.5,0,1.2,.9,.65],synchronizer:[0,1.15,0,1.15,.8,.6],
-    watchgate:[0,1.15,0,.85,1.15,.85],warExit:[0,1.15,0,.85,1.15,.85],
+    watchgate:[0,1.10,0,.49,1.0,.43],warExit:[0,1.15,0,.85,1.15,.85],
     futureExit:[0,.22,0,1.15,.32,1.15],fracture:[0,1.95,.7,1.55,1.85,.45]
   };
   const fracture={id:'fracture',label:'Approach time fracture',pos:new THREE.Vector3(0,0,7.5),range:3.4,fn:()=>escapeChoice()};
@@ -707,4 +707,235 @@
     });
   };
   window.TIME_FRACTURE_NPC_AIM=()=>({cast:npcState.map(n=>({id:n.c.id,fixedGrip:!!n.heldSpear?.fixedGrip})),target:tfFpsExploring()?aimedTarget()?.id||null:null,desktop:tfFpsDesktop,watchPieces:shownCount,portal:rift.position.toArray()});
+})();
+
+
+// Chapter 02: finished castle architecture, genuine exterior views and a physical time reliquary.
+(function(){
+  const group=new THREE.Group();group.name='Castle completion';medievalSet.add(group);
+  const standard=(color,roughness=.88,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+  function part(geo,mat,x,y,z,parent=group){
+    const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.receiveShadow=true;parent.add(m);return m;
+  }
+  const box=(w,h,d,mat,x,y,z,parent=group)=>part(new THREE.BoxGeometry(w,h,d),mat,x,y,z,parent);
+  const cylinder=(rt,rb,h,mat,x,y,z,parent=group,n=12)=>part(new THREE.CylinderGeometry(rt,rb,h,n),mat,x,y,z,parent);
+  const trim=standard(0x8e8170),dark=standard(0x4d4944),wood=standard(0x4d3223),iron=standard(0x33363a,.52,.55),gold=standard(0xc3a263,.42,.7);
+  const stone=standard(0xffffff),floor=standard(0xffffff);
+  // Texture stone in actual courses instead of isolated dark strips and flat white surfaces.
+  function masonryTexture(floorMode){
+    const cv=document.createElement('canvas');cv.width=512;cv.height=512;const c=cv.getContext('2d');
+    c.fillStyle=floorMode?'#514d46':'#514c44';c.fillRect(0,0,512,512);
+    let seed=41;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    for(let row=0;row<4;row++)for(let col=-1;col<4;col++){
+      const w=128,h=128,x=col*w+(floorMode?0:(row%2)*64),y=row*h;
+      const n=(floorMode?108:125)+Math.floor(rand()*22);
+      c.fillStyle='rgb('+(n+8)+','+(n+3)+','+(n-6)+')';
+      c.fillRect(x+3,y+3,w-6,h-6);
+      c.fillStyle='rgba(255,245,220,.12)';c.fillRect(x+3,y+3,w-6,2);c.fillRect(x+3,y+3,2,h-6);
+      for(let k=0;k<150;k++){const q=rand(),a=x+5+rand()*(w-10),b=y+5+rand()*(h-10);c.fillStyle=q>.5?'rgba(255,255,235,.055)':'rgba(12,8,4,.06)';c.fillRect(a,b,2+rand()*6,1+rand()*3);}
+    }
+    const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;if('colorSpace' in t)t.colorSpace=THREE.SRGBColorSpace;else if('encoding' in t)t.encoding=THREE.sRGBEncoding;return t;
+  }
+  stone.map=masonryTexture(false);floor.map=masonryTexture(true);
+  function tileBox(m,mat){
+    const p=m.geometry.parameters;if(!p||!p.width)return;
+    m.material=mat;
+    const uv=m.geometry.attributes.uv,n=m.geometry.attributes.normal;
+    if(!uv||!n)return;
+    const unit=mat===floor?3.9:4.8;
+    for(let i=0;i<uv.count;i++){
+      const nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i));
+      const u=(nx>.5?p.depth:p.width)/unit,v=(ny>.5?p.depth:p.height)/unit;
+      uv.setXY(i,uv.getX(i)*u,uv.getY(i)*v);
+    }uv.needsUpdate=true;
+  }
+  const baseMeshes=medievalSet.children.slice();
+  for(const m of baseMeshes){
+    if(!m.isMesh||m.geometry.type!=='BoxGeometry')continue;
+    const p=m.geometry.parameters;
+    if(m.material===castleStone){
+      if(m.position.y<.05&&p.width>5)tileBox(m,floor);
+      else if(p.height>3&&Math.max(p.width,p.depth)>2)tileBox(m,stone);
+    }
+    // Remove the disconnected faux masonry ticks.
+    if(m.material===castleDark&&p.width<.09&&p.height<.09&&p.depth>.6)m.visible=false;
+  }
+  function wallPiece(w,h,d,x,y,z){const m=box(w,h,d,stone,x,y,z);tileBox(m,stone);return m;}
+  // True holes in three exterior walls. The openings have stone lintels,
+  // deep sills and mullions; the view is actual 3-D geometry, not a black plane.
+  function openWindow(cx,wallZ,wallX,wallW,wallH,thick,inside){
+    const old=baseMeshes.find(m=>m.isMesh&&m.geometry.type==='BoxGeometry'&&Math.abs(m.position.x-wallX)<.015&&Math.abs(m.position.z-wallZ)<.015&&Math.abs(m.geometry.parameters.width-wallW)<.02&&Math.abs(m.geometry.parameters.height-wallH)<.02);
+    if(!old)return;
+    old.visible=false;
+    const w=2.35,b=1.70,top=4.55,lo=-.04,hi=lo+wallH;
+    const left=wallX-wallW/2,right=wallX+wallW/2;
+    const l=cx-w/2,r=cx+w/2;
+    wallPiece(l-left,wallH,thick,(l+left)/2,(hi+lo)/2,wallZ);
+    wallPiece(right-r,wallH,thick,(r+right)/2,(hi+lo)/2,wallZ);
+    wallPiece(w,b-lo,thick,cx,(b+lo)/2,wallZ);
+    wallPiece(w,hi-top,thick,cx,(top+hi)/2,wallZ);
+    const z=wallZ+inside*(thick/2+.10);
+    for(const x of [l-.09,r+.09])box(.24,top-b+.23,.23,trim,x,(top+b)/2,z);
+    box(w+.40,.23,.49,trim,cx,b-.02,z);
+    box(w+.40,.23,.26,trim,cx,top+.03,z);
+    box(.115,top-b,.15,trim,cx,(top+b)/2,wallZ);
+    box(w,.10,.15,trim,cx,3.18,wallZ);
+    // A thin pointed Gothic tracery frame, leaving the landscape unobstructed.
+    const a=part(new THREE.TorusGeometry(.55,.075,7,20,Math.PI),trim,cx-.55,3.93,wallZ);
+    const bArc=part(new THREE.TorusGeometry(.55,.075,7,20,Math.PI),trim,cx+.55,3.93,wallZ);
+    a.rotation.y=bArc.rotation.y=0;
+  }
+  stained.visible=false;
+  for(const m of baseMeshes)if(m.isMesh&&m.material===castleIron&&Math.abs(m.position.z-6.7)<.025&&m.position.x>.4&&m.position.x<2.6)m.visible=false;
+  openWindow(1.5,7.1,0,13.8,5.8,.52,-1);
+  openWindow(-6.2,-34.4,-9,11.8,5.7,.5,1);
+  openWindow(6.6,-34.4,9,11.8,5.7,.5,1);
+  // Exterior courtyard, fields, hills and trees. All are scoped to this chapter.
+  const outside=new THREE.Group();outside.name='Castle grounds';group.add(outside);
+  const grass=standard(0x536348),pathMat=standard(0x8a8270),leaf=standard(0x324e3a),leaf2=standard(0x58704b),bark=standard(0x594334),hillMat=standard(0x778675),hillFar=standard(0x909c91);
+  box(180,.28,180,grass,0,-.40,-15,outside);
+  box(13,.07,10,pathMat,0,-.22,13,outside);
+  box(5,.07,30,pathMat,0,-.22,29,outside);
+  box(29,.07,6,pathMat,0,-.22,-40,outside);
+  let seed=1402;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  for(const side of [-1,1]){
+    for(let i=0;i<13;i++){
+      const x=-72+i*12+random()*6,z=side===1?42+random()*25:-66-random()*15;
+      const h=part(new THREE.SphereGeometry(1,14,9),i%2?hillMat:hillFar,x,-2,z,outside);h.scale.set(12+random()*13,5+random()*10,8+random()*12);
+    }
+    for(let i=0;i<28;i++){
+      const x=-52+random()*104,z=side===1?15+random()*30:-42-random()*26;
+      if(side===1&&Math.abs(x)<4)continue;
+      const h=2.7+random()*2.8;
+      cylinder(.12,.24,h*.7,bark,x,h*.35,z,outside,7);
+      for(let k=0;k<3;k++)part(new THREE.ConeGeometry(h*(.32-k*.05),h*.58,8),k%2?leaf2:leaf,x,h*(.65+k*.19),z,outside);
+    }
+  }
+  // Crenellated courtyard wall with distant round towers, fully outside the walkable castle.
+  const outerStone=standard(0x85867a);
+  for(const z of [26,-52]){
+    box(43,2.4,.7,outerStone,0,1.1,z,outside);
+    for(let x=-20;x<=20;x+=2.8)box(1.4,.8,.8,outerStone,x,2.7,z,outside);
+    for(const x of [-21,21]){
+      cylinder(2.2,2.4,5.3,outerStone,x,2.65,z,outside,18);
+      cylinder(2.55,2.35,.35,trim,x,5.25,z,outside,18);
+      for(let i=0;i<10;i++){const a=i*Math.PI/5;box(.72,.75,.72,outerStone,x+2.15*Math.cos(a),5.72,z+2.15*Math.sin(a),outside);}
+    }
+  }
+  // Hall openings are framed at the actual navigation gap, not the misleading
+  // wall seam halfway along the corridor.
+  for(const side of [-1,1]){
+    wallPiece(.50,5.7,1.45,side*3.6,2.78,-18.73);
+    const x=side*3.23,z=-23.33;
+    for(const dz of [-.71,.71])box(.29,3.08,.23,trim,x,1.54,z+dz);
+    const arch=part(new THREE.TorusGeometry(.71,.15,8,24,Math.PI),trim,x,3.04,z);arch.rotation.y=Math.PI/2;
+    box(.56,1.8,1.62,stone,side*3.6,4.72,z);
+  }
+  for(const z of [4.4,-3.1,-9.6,-16.4]){
+    part(new THREE.TorusGeometry(2.65,.19,8,30,Math.PI),trim,0,2.95,z);
+    for(const x of [-2.9,2.9])box(.72,.21,.72,trim,x,2.94,z);
+  }
+  // Closed carved oak gate at the far end and grounded hall furnishings.
+  for(let i=0;i<7;i++)box(.36,3.55,.12,wood,-1.08+i*.36,1.82,-23.78);
+  for(const y of [.8,2.6])box(2.60,.14,.16,iron,0,y,-23.68);
+  part(new THREE.TorusGeometry(.16,.04,8,16),gold,.25,1.45,-23.56);
+  const runner=standard(0x613c39);const rugEdge=standard(0x9a794b);
+  for(const [z,len] of [[0,8],[-14.7,12.6]]){
+    box(1.65,.025,len,runner,0,.016,z);
+    for(const x of [-.77,.77])box(.055,.028,len,rugEdge,x,.022,z);
+    for(const dz of [-len/2+.09,len/2-.09])box(1.65,.028,.06,rugEdge,0,.022,z+dz);
+  }
+  for(const x of [-5.85,5.85]){
+    box(1.0,.15,2.55,wood,x,.55,4.7);
+    for(const dz of [-.99,.99])box(.78,.50,.16,wood,x,.25,4.7+dz);
+    box(.12,1.03,2.55,wood,x+Math.sign(x)*.43,1.02,4.7);
+  }
+  // A few fixed shelves and books on the actual library shelving.
+  for(const z of [-32.4,-29.3,-26.2]){
+    for(const y of [1.46,2.36])for(let i=0;i<7;i++){
+      const col=[0x744b43,0x4a6267,0x94734d,0x64694d][i%4];
+      box(.31,.45+(i%3)*.05,.20,standard(col),-13.55,y+.27,z-.86+i*.27);
+    }
+  }
+  for(const [x,z] of [[-5.2,1.4],[5.2,-.4],[-2.85,-13.0],[2.85,-20.1],[-12.0,-24.0],[12.9,-24.5]]){
+    // Existing sconces light their surrounding stone; modest fill only, no harsh white wash.
+    const l=new THREE.PointLight(0xffbc79,1.35,5.5,2);l.position.set(x,3.0,z);group.add(l);
+  }
+  medievalSky.intensity=.80;medievalMoon.intensity=1.35;medievalMoon.color.setHex(0xffe2ba);
+  const oldWorld=setWorld;
+  setWorld=function(which,...args){
+    const result=oldWorld(which,...args);
+    if(which==='medieval'){
+      scene.background.set(0xb1c4cd);scene.fog.color.set(0xb1c4cd);scene.fog.density=.009;
+      renderer.toneMappingExposure=1.10;
+    }
+    return result;
+  };
+  // The charged watch now reacts to a real, ground-supported reliquary beside the chest.
+  const rx=8.0,rz=-30.65;
+  const stand=new THREE.Group();stand.position.set(rx,0,rz);group.add(stand);
+  box(1.04,.18,.90,dark,0,.09,0,stand);
+  box(.72,.94,.66,trim,0,.64,0,stand);
+  box(.98,.15,.86,dark,0,1.17,0,stand);
+  box(.82,.10,.70,gold,0,1.29,0,stand);
+  const sigil=new THREE.Group();sigil.position.set(0,1.62,-.06);stand.add(sigil);
+  const disc=cylinder(.32,.32,.13,iron,0,0,0,sigil,24);disc.rotation.x=Math.PI/2;
+  const ring=part(new THREE.TorusGeometry(.32,.048,10,32),gold,0,0,.09,sigil);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;const m=box(.055,.12,.035,gold,Math.sin(a)*.24,Math.cos(a)*.24,.10,sigil);m.rotation.z=-a;}
+  const coreMat=new THREE.MeshStandardMaterial({color:0x4e8390,emissive:0x44dfff,emissiveIntensity:.05,roughness:.36,metalness:.25});
+  const core=part(new THREE.OctahedronGeometry(.15),coreMat,0,0,.12,sigil);
+  box(.12,.28,.17,gold,0,-.30,0,sigil);
+  const light=new THREE.PointLight(0x75ddff,0,4.5,2);light.position.set(0,1.7,.34);stand.add(light);
+  const auraMat=new THREE.MeshBasicMaterial({color:0x8de8ff,transparent:true,opacity:.65,depthWrite:false});
+  const aura=part(new THREE.TorusGeometry(.40,.018,6,40),auraMat,0,0,.11,sigil);aura.visible=false;
+  stand.traverse(o=>{if(o.isMesh){o.userData.action='watchgate';clickable.push(o);}});
+  const gate=medievalTargets.find(t=>t.id==='watchgate');
+  gate.pos.set(rx,0,rz);gate.range=3.1;gate.label='Activate pocket watch at reliquary';
+  const oldNav=castleNav;
+  castleNav=function(p){
+    if(!oldNav(p))return false;
+    // Do not allow the player through the new pedestal or the original columns.
+    if(Math.abs(p.x-rx)<.66&&Math.abs(p.z-rz)<.61)return false;
+    for(const z of [4.4,-3.1,-9.6,-16.4])for(const x of [-2.9,2.9])
+      if((p.x-x)**2+(p.z-z)**2<.45**2)return false;
+    return true;
+  };
+  const oldObj=updateObj;
+  updateObj=function(s,...args){
+    if(typeof s==='string'&&s.includes('Return to the central corridor'))s='The charged watch is reacting to the glowing reliquary beside the chest.';
+    return oldObj(s,...args);
+  };
+  medievalEnding=function(){
+    if(medievalEndingStarted||!storageSolved)return;
+    medievalEndingStarted=true;hero.visible=true;hero.position.set(rx,0,rz+1.12);hero.rotation.set(0,Math.PI,0);resetActing(hero);
+    chapterCard('THE FRACTURE RETURNS',2500);
+    film([
+      pose(6.55,2.50,-28.65,rx,1.55,rz+.55),
+      pose(8.85,2.25,-28.65,rx,1.55,rz+.38),
+      pose(7.0,2.0,-29.55,rx,1.60,rz+.05)
+    ],5.6,()=>showDialog([
+      {who:'Protagonist',text:'The watch is reacting to this device. I found the part, but it keeps sending me farther away from home.'},
+      {who:'Scholar (distant)',text:'Then you must find the first traveler. The watch remembers every fracture.'},
+      {who:'Narrator',text:'The castle bells slow to a stop. Pale blue light pours from the reliquary.'},
+      {who:'Protagonist',text:'No... not again!'}
+    ],jumpToWar),f=>{
+      hero.userData.head.rotation.x=.18*Math.min(1,f*2);
+      hero.userData.limbs[1].rotation.x=-.65*Math.min(1,f*2);
+      aura.scale.setScalar(1+.7*f);
+    });
+  };
+  gate.fn=()=>medievalEnding();
+  const oldUpdate=update;
+  update=function(dt,t,cinematicDt=dt){
+    if(medievalSet.visible){
+      const charged=storageSolved&&!medievalFragment.visible;
+      coreMat.emissiveIntensity=charged?1.45+.30*Math.sin(t*3):.05;
+      light.intensity=charged?(medievalEndingStarted?5.0:1.8+.4*Math.sin(t*3)):0;
+      aura.visible=charged;auraMat.opacity=.48+.16*Math.sin(t*2.3);
+      if(!medievalEndingStarted)aura.scale.setScalar(1+.06*Math.sin(t*2.5));
+      if(charged&&state==='medievalExplore')$('watchstatus').textContent='— CHARGED';
+    }
+    return oldUpdate(dt,t,cinematicDt);
+  };
+  window.TIME_FRACTURE_CASTLE=()=>({windows:3,watchTarget:gate.pos.toArray(),charged:storageSolved,grounds:outside.children.length});
 })();
