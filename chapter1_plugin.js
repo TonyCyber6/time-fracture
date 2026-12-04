@@ -1635,31 +1635,42 @@ function tfChestProp(at){
  // Hinge faces away from the character, latch faces him.
  woodenBox.rotation.set(0,-Math.PI/2,0);woodenBox.position.copy(at);
 }
-function tfChestGrip(side,mix=1,lid=0){
+// Solve the palm, not the wrist, against the actual side wall of the chest.
+function tfChestSideSign(side){
+ const shoulder=tfGetImportedBone('UpperArm.'+side);
+ return shoulder?(Math.sign(shoulder.getWorldPosition(tfChestV(0,0,0)).z-2.55)||1):(side==='L'?1:-1);
+}
+function tfChestPalm(side,point,dir,mix=1){
  const wrist=tfGetImportedBone('Wrist.'+side);
  const finger=tfGetImportedBone('Middle1.'+side);
- hero.updateMatrixWorld(true);woodenBox.updateWorldMatrix(true,true);
  const shoulder=tfGetImportedBone('UpperArm.'+side);
- const sign=shoulder
-  ? Math.sign(shoulder.getWorldPosition(tfChestV(0,0,0)).z-2.55)
-  : side==='L'?1:-1;
- const point=woodenBox.localToWorld(tfChestV(sign*.62,.39,.40));
- if(lid>0)point.lerp(lidPivot.localToWorld(tfChestV(sign*.35,-.045,.87)),lid);
- if(!wrist||!finger){
+ dir=dir.clone().normalize();
+ if(!wrist||!finger||!shoulder){
   const index=side==='L'?0:1;
   const hand=hero.userData.hands[index].getWorldPosition(tfChestV(0,0,0));
-  aimHand(hero,index,hand.lerp(point,mix));
+  aimHand(hero,index===0?-1:1,hand.lerp(point,mix));
   return;
  }
- const dir=tfChestV(.60,.06,-sign*.80);
- if(lid>0)dir.lerp(tfChestV(0,0,-1).transformDirection(lidPivot.matrixWorld),lid);
- dir.normalize();
+ hero.updateMatrixWorld(true);
  const current=wrist.getWorldPosition(tfChestV(0,0,0));
- // Put the palm at the contact point. The wrist sits behind the knuckles.
- const palmLength=current.distanceTo(finger.getWorldPosition(tfChestV(0,0,0)))*.72;
- point.addScaledVector(dir,-palmLength);
- tfRigArmToTarget(shoulder,tfGetImportedBone('LowerArm.'+side),wrist,current.lerp(point,mix),sign);
- tfActAim('Wrist.'+side,'Middle1.'+side,dir);
+ const length=current.distanceTo(finger.getWorldPosition(tfChestV(0,0,0)));
+ const wristGoal=point.clone().addScaledVector(dir,-length*.83);
+ tfRigArmToTarget(shoulder,tfGetImportedBone('LowerArm.'+side),wrist,current.lerp(wristGoal,mix),tfChestSideSign(side));
+ const oldDir=finger.getWorldPosition(tfChestV(0,0,0)).sub(wrist.getWorldPosition(tfChestV(0,0,0))).normalize();
+ tfActAim('Wrist.'+side,'Middle1.'+side,oldDir.lerp(dir,mix).normalize());
+}
+function tfChestGrip(side,mix=1,lid=0){
+ hero.updateMatrixWorld(true);woodenBox.updateWorldMatrix(true,true);
+ const sign=tfChestSideSign(side);
+ // Side wall outer face is x = +/- .61, y = .0325..3825.
+ // Keep the palm halfway down the OUTSIDE wall, not above the velvet or on the lid.
+ const point=woodenBox.localToWorld(tfChestV(sign*.655,.19,.12));
+ const dir=tfChestV(0,-.66,-.75).transformDirection(woodenBox.matrixWorld);
+ if(lid>0){
+  point.lerp(lidPivot.localToWorld(tfChestV(sign*.35,-.045,.87)),lid);
+  dir.lerp(tfChestV(0,0,-1).transformDirection(lidPivot.matrixWorld),lid);
+ }
+ tfChestPalm(side,point,dir,mix);
 }
 function tfChestActor(crouch,lean,stance){
  hero.visible=true;hero.scale.setScalar(.92);hero.rotation.set(0,Math.PI/2,0);
@@ -1847,3 +1858,98 @@ tfRigOnRender=function(){
  hero.updateMatrixWorld(true);
 };
 console.info('TIME FRACTURE: continuous chest pickup and mattress-bound bed exit');
+
+// Chapter 1 contact pass: the visible imported skeleton actually takes the
+// detailed watch from the chest. Keep the other hand supporting the box.
+let tfWatchInspectActive=false,tfWatchInspectF=0,tfWatchInspectStart=0,tfWatchDetailedHand=null;
+const tfWatchPickupPrevious=takeHomeWatch;
+takeHomeWatch=function(...args){
+ if(state!=='homePickup')return tfWatchPickupPrevious(...args);
+ const result=tfWatchPickupPrevious(...args);
+ if(!haveWatch||!cinema)return result;
+ // The original cutscene created a duplicate on an invisible procedural hand.
+ // Remove it, then reuse the detailed watch model already inside the box.
+ if(heldWatch&&heldWatch.parent)heldWatch.parent.remove(heldWatch);
+ heldWatch=bedroomWatch.clone(true);
+ heldWatch.name='PocketWatch_VisibleRigGrip';
+ heldWatch.visible=false;
+ tfWatchDetailedHand=heldWatch.children[bedroomWatch.children.indexOf(watchHand)];
+ tfWatchInspectActive=true;tfWatchInspectF=0;tfWatchInspectStart=performance.now();
+ tfChestScene='';tfChestProp(tfChestCarry);lidPivot.rotation.x=-1.30;
+ tfChestWatchFlat();bedroomWatch.visible=true;tfCh1BoxFill.visible=true;
+ cinema.shots=[
+  pose(162.19,2.55,3.55,162.34,1.40,2.55),
+  pose(162.92,2.47,3.67,162.32,1.56,2.55),
+  pose(163.06,2.25,3.41,162.33,1.78,2.55)
+ ];
+ const motion=cinema.motion,done=cinema.done;
+ cinema.motion=f=>{if(motion)motion(f);tfWatchInspectF=f;};
+ cinema.done=()=>{tfWatchInspectF=1;if(done)done();};
+ return result;
+};
+const tfWatchContactOldRender=tfRigOnRender;
+tfRigOnRender=function(){
+ if(!tfWatchInspectActive||!photoRoom.visible||homePhase!=='opening'||!haveWatch||!heldWatch){
+  if(!photoRoom.visible||!haveWatch||!heldWatch)tfWatchInspectActive=false;
+  return tfWatchContactOldRender();
+ }
+ tfChestHideInserts();tfChestProp(tfChestCarry);lidPivot.rotation.x=-1.30;
+ tfChestActor(0,0,1);
+ tfChestGrip('L',1);
+ hero.updateMatrixWorld(true);woodenBox.updateWorldMatrix(true,true);
+ const f=tfWatchInspectF,sign=tfChestSideSign('R');
+ const reach=soft(f/.29),raise=soft((f-.29)/.52);
+ const takeDir=tfChestV(.70,0,-sign*.72).normalize();
+ const raisedDir=tfChestV(.24,.91,-sign*.34).normalize();
+ const dir=takeDir.clone().lerp(raisedDir,raise).normalize();
+ const flatCenter=bedroomWatch.getWorldPosition(tfChestV(0,0,0));
+ const raisedCenter=tfChestV(162.48,1.80,2.55+sign*.14);
+ const center=flatCenter.clone().lerp(raisedCenter,raise);
+ const palm=center.clone().addScaledVector(dir,-.10);
+ const sidePalm=woodenBox.localToWorld(tfChestV(sign*.655,.19,.12));
+ const sideDir=tfChestV(0,-.66,-.75).transformDirection(woodenBox.matrixWorld);
+ tfChestPalm('R',sidePalm.lerp(palm,reach),sideDir.lerp(dir,reach).normalize(),1);
+ tfActAim('Neck','Head',tfChestV(.94,-.28+.16*raise,sign*.08));
+ hero.updateMatrixWorld(true);
+ if(f<.29){
+  bedroomWatch.visible=true;heldWatch.visible=false;
+  return;
+ }
+ bedroomWatch.visible=false;heldWatch.visible=true;
+ const wrist=tfGetImportedBone('Wrist.R')||hero.userData.hands[1];
+ const middle=tfGetImportedBone('Middle1.R');
+ if(!wrist)return;
+ // Grip the bottom rim: the center is just beyond the actual knuckles.
+ const anchor=middle?middle.getWorldPosition(tfChestV(0,0,0)):wrist.getWorldPosition(tfChestV(0,0,0));
+ const actualDir=middle?anchor.clone().sub(wrist.getWorldPosition(tfChestV(0,0,0))).normalize():dir;
+ const watchCenter=anchor.clone().addScaledVector(actualDir,.085);
+ // Face starts horizontal, then tilts toward the over-the-shoulder camera.
+ const normal=tfChestV(0,1,0).lerp(tfChestV(.18,.40,.90).normalize(),raise);
+ normal.addScaledVector(actualDir,-normal.dot(actualDir)).normalize();
+ const x=actualDir.clone().cross(normal).normalize();
+ const rotation=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,actualDir,normal));
+ if(heldWatch.parent!==wrist)wrist.add(heldWatch);
+ wrist.updateWorldMatrix(true,false);
+ heldWatch.position.copy(wrist.worldToLocal(watchCenter));
+ heldWatch.quaternion.copy(wrist.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(rotation));
+ const scale=wrist.getWorldScale(tfChestV(0,0,0));
+ const size=tfChestScale*.75;
+ heldWatch.scale.set(size/Math.abs(scale.x),size/Math.abs(scale.y),size/Math.abs(scale.z));
+ // Rotate the visible hand around the dial center, counterclockwise.
+ if(tfWatchDetailedHand){
+  const elapsed=(performance.now()-tfWatchInspectStart)*.001;
+  const angle=-elapsed*(.85+3.2*raise);
+  tfWatchDetailedHand.rotation.z=angle;
+  tfWatchDetailedHand.position.x=-Math.sin(angle)*.07;
+  tfWatchDetailedHand.position.y=Math.cos(angle)*.07;
+ }
+};
+const tfWatchContactIntro=intro;
+intro=function(...args){
+ tfWatchInspectActive=false;
+ if(heldWatch&&heldWatch.parent)heldWatch.parent.remove(heldWatch);
+ heldWatch=null;tfWatchDetailedHand=null;
+ return tfWatchContactIntro(...args);
+};
+$('start').onclick=intro;
+console.info('TIME FRACTURE: side-wall palm contact and skeletal pocket-watch grip');
