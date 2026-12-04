@@ -822,38 +822,50 @@
       for(let i=0;i<10;i++){const a=i*Math.PI/5;box(.72,.75,.72,outerStone,x+2.15*Math.cos(a),5.72,z+2.15*Math.sin(a),outside);}
     }
   }
-  // Hall openings are framed at the actual navigation gap, not the misleading
-  // wall seam halfway along the corridor.
-  for(const side of [-1,1]){
-    wallPiece(.50,5.7,1.45,side*3.6,2.78,-18.73);
-    const x=side*3.23,z=-23.33;
-    for(const dz of [-.71,.71])box(.29,3.08,.23,trim,x,1.54,z+dz);
-    const arch=part(new THREE.TorusGeometry(.71,.15,8,24,Math.PI),trim,x,3.04,z);arch.rotation.y=Math.PI/2;
-    box(.56,1.8,1.62,stone,side*3.6,4.72,z);
+  // Continuous castle shell: every wall shares a common junction and overlaps
+  // its perpendicular neighbor. Remove original wall segments before replacing.
+  const structuralFloor=(w,d,x,z)=>{const m=box(w,.28,d,floor,x,-.155,z);tileBox(m,floor);};
+  for(const m of baseMeshes){
+    if(!m.isMesh||m.geometry.type!=='BoxGeometry')continue;
+    const p=m.geometry.parameters;
+    if(p.height<5.6)continue;
+    const x=Math.abs(m.position.x),z=m.position.z;
+    if((Math.abs(x-3.6)<.03||Math.abs(x-3.36)<.03||Math.abs(x-15)<.03)||
+       (Math.abs(x-9)<.03&&Math.abs(z+21.06)<.03)||
+       (Math.abs(x-6.9)<.03&&Math.abs(z)<.03)||
+       (Math.abs(x-4.25)<.03&&Math.abs(z+7.1)<.03)||
+       (x<.03&&Math.abs(z+24.15)<.03))m.visible=false;
   }
-  // Seal structural seams with continuous floor/roof and wall cores.
-  function structuralFloor(w,d,x,z){const m=box(w,.28,d,floor,x,-.155,z);tileBox(m,floor);}
+  const H=6.12,Y=2.96,T=.64;
+  function spanX(a,b,z,h=H,y=Y){return wallPiece(b-a,h,T,(a+b)/2,y,z);}
+  function spanZ(x,a,b,h=H,y=Y){return wallPiece(T,h,b-a,x,y,(a+b)/2);}
   structuralFloor(14.5,14.8,0,0);
   structuralFloor(7.8,18.2,0,-15.5);
   for(const side of [-1,1]){
+    const x=side*3.6;
+    // Corridor and chamber join directly into the side-room boundary.
+    spanZ(side*6.9,-7.45,7.43);
+    if(side<0)spanX(-7.22,-1.62,-7.1);else spanX(1.62,7.22,-7.1);
+    // Only the real side-room entrance remains open: z -24.12 to -22.57.
+    spanZ(x,-22.57,-6.78);
+    spanZ(x,-34.74,-24.12);
+    spanZ(x,-24.16,-22.53,2.95,4.65);
+    // The front room wall terminates INSIDE the corridor wall, not alongside it.
+    if(side<0)spanX(-15.32,-3.29,-21.06);else spanX(3.29,15.32,-21.06);
+    spanZ(side*15,-34.74,-20.74);
+    // The rear wall has a genuine window; close only its corner endpoints.
+    for(const xx of [side*15,side*3.6])wallPiece(.66,H,.70,xx,Y,-34.40);
     structuralFloor(12.5,14.1,side*9,-27.7);
-    // Corridor to side-room threshold: bridge the floor and ceiling junction.
     structuralFloor(2.0,2.7,side*3.5,-23.35);
-    // Continuous corridor wall except for the actual side-room doorway.
-    wallPiece(.56,5.95,15.0,side*3.6,2.875,-14.4);
-    // Close side-room inner wall north of the doorway, including its corner.
-    wallPiece(.56,5.95,10.1,side*3.36,2.875,-29.65);
-    // Fill above the doorway without blocking the passage.
-    wallPiece(.65,2.48,2.7,side*3.5,4.71,-23.35);
-    // Seal chamber-to-corridor shoulders and room corner joints.
-    wallPiece(.64,5.95,.9,side*6.9,2.875,-7.05);
-    wallPiece(.65,5.95,.85,side*15,2.875,-21.06);
-    wallPiece(.65,5.95,.85,side*15,2.875,-34.4);
     box(12.6,.42,14.3,dark,side*9,5.91,-27.7);
+    // Jamb trim is flush with the wall rather than a separate wall panel.
+    for(const z of [-24.12,-22.57])box(.72,3.18,.18,trim,x,1.59,z);
+    const arch=part(new THREE.TorusGeometry(.775,.12,8,24,Math.PI),trim,side*3.23,2.34,-23.345);arch.rotation.y=Math.PI/2;
   }
+  spanX(-3.92,3.92,-24.48);
   box(14.5,.42,14.8,dark,0,5.91,0);
   box(7.8,.42,18.2,dark,0,5.91,-15.5);
-  box(3.0,.42,3.0,dark,0,5.91,-7.0);
+  box(3.5,.42,3.0,dark,0,5.91,-7.0);
   for(const z of [4.4,-3.1,-9.6,-16.4]){
     part(new THREE.TorusGeometry(2.65,.19,8,30,Math.PI),trim,0,2.95,z);
     for(const x of [-2.9,2.9])box(.72,.21,.72,trim,x,2.94,z);
@@ -917,6 +929,8 @@
   const oldNav=castleNav;
   castleNav=function(p){
     if(!oldNav(p))return false;
+    if(Math.abs(Math.abs(p.x)-3.6)<.48&&!(p.z>-23.87&&p.z<-22.82))return false;
+    if(Math.abs(p.z+7.1)<.42&&Math.abs(p.x)>1.35&&p.z>-7.52)return false;
     // Do not allow the player through the new pedestal or the original columns.
     if(Math.abs(p.x-rx)<.66&&Math.abs(p.z-rz)<.61)return false;
     for(const z of [4.4,-3.1,-9.6,-16.4])for(const x of [-2.9,2.9])
