@@ -1981,7 +1981,7 @@ $('start').onclick=intro;
 console.info('TIME FRACTURE: side-wall palm contact and skeletal pocket-watch grip');
 
 
-// Stone Age arrival: grounded pocket watch and an actual skeletal walking shot.
+// Stone Age arrival: grounded pocket watch and stationary dazed recovery.
 // Keep the original watch group and interaction target so the puzzle still works.
 const tfCaveWatchSize=.20;
 function tfCaveGroundWatch(){
@@ -2001,105 +2001,141 @@ for(const o of [tfCaveCrown,tfCaveLoop]){
 }
 let tfCaveArrival=null;
 let tfCaveIdleAction=null;
-// Stop locomotion explicitly; a fading or previously paused action must not
-// keep moving the feet once the arrival reaches its destination.
-function tfCavePlantIdle(){
- resetActing(hero);
+let tfCaveNeutralBones=null;
+const tfCaveSpawn=new THREE.Vector3(0,0,8);
+const tfCaveFacing=Math.PI;
+const tfCaveForward=new THREE.Vector3(0,0,-1);
+
+function tfCaveSampleNeutral(){
  if(!tfImportedHero.ready)return;
  const actions=tfImportedHero.actions;
  const idle=actions.Idle_Neutral||actions.Idle||Object.entries(actions).find(([n])=>/idle/i.test(n))?.[1];
- if(!idle){tfImportedHero.mixer.stopAllAction();tfImportedHero.current='';return;}
- if(tfCaveIdleAction!==idle||!idle.isRunning()&&!idle.paused){
+ if(!idle)return;
+ if(tfCaveIdleAction!==idle||!tfCaveNeutralBones){
   tfImportedHero.mixer.stopAllAction();
   idle.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();
   idle.time=Math.min(.15,idle.getClip().duration*.25);
   idle.paused=true;
   tfImportedHero.current=idle.getClip().name;
+  tfImportedHero.mixer.update(0);
   tfCaveIdleAction=idle;
+  tfCaveNeutralBones=Object.values(tfImportedHero.bones).map(b=>({
+   b,p:b.position.clone(),q:b.quaternion.clone(),s:b.scale.clone()
+  }));
  }
- tfImportedHero.mixer.update(0);
+ // Restore every bone, including the independently parented ankle controls.
+ for(const {b,p,q,s} of tfCaveNeutralBones){b.position.copy(p);b.quaternion.copy(q);b.scale.copy(s);}
+ hero.updateMatrixWorld(true);
 }
-const tfCaveWalkFrom=new THREE.Vector3(-.25,0,7.20);
-const tfCaveWalkTo=new THREE.Vector3(.70,0,4.92);
-const tfCaveWalkHeading=Math.atan2(tfCaveWalkTo.x-tfCaveWalkFrom.x,tfCaveWalkTo.z-tfCaveWalkFrom.z);
-const tfCaveWatchHeading=Math.atan2(1-tfCaveWalkTo.x,4-tfCaveWalkTo.z);
+function tfCaveClearArrival(){
+ if(tfCaveIdleAction){tfCaveIdleAction.paused=false;tfImportedHero.mixer.stopAllAction();tfImportedHero.current='';}
+ tfCaveIdleAction=null;tfCaveNeutralBones=null;tfCaveArrival=null;
+}
+function tfCaveSeatedPose(f){
+ const gather=soft((f-.42)/.20),rise=soft((f-.61)/.30);
+ const down=1-rise;
+ const lean=down*(.14+.48*gather);
+ hero.position.copy(tfCaveSpawn);
+ hero.rotation.set(0,tfCaveFacing,0);
+ resetActing(hero);
+ if(!tfImportedHero.ready){
+  blendPose(hero,'sit','brace',gather);
+  if(f>.61)blendPose(hero,'brace','stand',rise);
+  hero.position.y=-.70*down;
+  hero.userData.head.rotation.x=.19*down;
+  hero.userData.head.rotation.y=.27*Math.sin(f*8)*down;
+  return;
+ }
+ tfCaveSampleNeutral();
+ if(tfHumanModelRestOffset===null)tfHumanModelRestOffset=tfImportedHero.visual.position.y;
+ tfImportedHero.visual.position.y=tfHumanModelRestOffset;
+ hero.updateMatrixWorld(true);
+ const hip=tfGetImportedBone('Hips')||tfGetImportedBone('Pelvis');
+ if(!hip)return;
+ const standing=hip.getWorldPosition(new THREE.Vector3());
+ const feet=['L','R'].map(side=>({side,b:tfGetImportedBone('Foot.'+side)})).filter(o=>o.b).map(o=>({side:o.side,p:o.b.getWorldPosition(new THREE.Vector3())}));
+ // Buttocks just above the cave floor. Draw the feet in while seated,
+ // then keep both ankles fixed as the body rises above them.
+ const seated=standing.clone().addScaledVector(tfCaveForward,-.29*(1-gather)-.10*gather);
+ seated.y=Math.min(standing.y-.15,.23+.22*gather);
+ const hipGoal=seated.lerp(standing,rise);
+ hero.position.add(hipGoal.clone().sub(hip.getWorldPosition(new THREE.Vector3())));
+ hero.updateMatrixWorld(true);
+ if(down>.001){
+  for(const {side,p} of feet){
+   const sign=side==='L'?1:-1;
+   const goal=p.clone().addScaledVector(tfCaveForward,(.49+.09*sign)*(1-gather));
+   tfExitPlant(side,goal,tfCaveForward);
+  }
+  tfActAim('Abdomen','Torso',tfActDir(0,1,lean));
+  tfActAim('Torso','Chest',tfActDir(0,1,lean*.55));
+  const scan=Math.sin(f*9)*.22*down;
+  tfActAim('Neck','Head',tfActDir(scan,1,.26*down));
+  tfActArms(.12);
+  // A dazed hand rises to the temple, then drops before the stand.
+  const handUp=soft((f-.04)/.10)*(1-soft((f-.35)/.12));
+  const head=tfGetImportedBone('Head'),wrist=tfGetImportedBone('Wrist.R');
+  if(head&&wrist&&handUp>.001){
+   const target=head.getWorldPosition(new THREE.Vector3()).add(tfActDir(-.88,.12,.16).multiplyScalar(.15));
+   const grip=wrist.getWorldPosition(new THREE.Vector3()).lerp(target,handUp);
+   tfRigArmToTarget(tfGetImportedBone('UpperArm.R'),tfGetImportedBone('LowerArm.R'),wrist,grip,-1);
+  }
+  // Other arm reaches slightly forward during the effort of standing.
+  tfActAim('UpperArm.L','LowerArm.L',tfActDir(.16,-1,.30*gather*down));
+ }
+ hero.updateMatrixWorld(true);
+}
 const tfCaveArrivalFilm=film;
 film=function(shots,duration,done,motion){
  if(!document.body.classList.contains('in-cave')||Math.abs(duration-6.5)>.01)
   return tfCaveArrivalFilm(shots,duration,done,motion);
+ tfCaveClearArrival();
  tfCaveGroundWatch();
  hero.visible=true;
- hero.position.copy(tfCaveWalkFrom);hero.rotation.set(0,tfCaveWalkHeading,0);
- resetActing(hero);
- if(tfImportedHero.ready&&tfHumanModelRestOffset!==null)
-  tfImportedHero.visual.position.y=tfHumanModelRestOffset;
- tfCaveIdleAction=null;
- const arrival={progress:0,finished:false};
- tfCaveArrival=arrival;
+ tfCaveArrival={progress:0};
+ tfCaveSeatedPose(0);
  return tfCaveArrivalFilm([
-  pose(4.65,3.35,9.10,.10,1.15,6.05),
-  pose(3.30,2.30,7.12,.38,1.06,5.62),
-  pose(2.75,1.85,5.85,.85,.85,4.70)
- ],6.5,()=>{
-  arrival.finished=true;arrival.progress=1;
-  hero.position.copy(tfCaveWalkTo);hero.rotation.set(0,tfCaveWatchHeading,0);
-  tfCavePlantIdle();
-  if(done)done();
+  pose(3.65,2.60,5.05,0,.72,8),
+  pose(2.65,1.78,5.95,0,.80,8),
+  pose(3.20,2.18,6.00,0,1.12,8)
+ ],7.2,()=>{
+  tfCaveSeatedPose(1);
+  // No walk-to-watch or blocking arrival dialogue: control returns at the
+  // exact standing location, facing into the cave.
+  enterExplore();
  },f=>{
-  arrival.progress=f;
-  const p=Math.max(0,Math.min(1,(f-.10)/.73));
-  // Mostly constant walking speed, with gentle acceleration/deceleration.
-  const ramp=.12;
-  const q=p<ramp?p*p/(2*ramp*(1-ramp)):
-    p>1-ramp?1-(1-p)*(1-p)/(2*ramp*(1-ramp)):
-    (p-ramp*.5)/(1-ramp);
-  hero.position.copy(tfCaveWalkFrom).lerp(tfCaveWalkTo,q);
-  hero.rotation.set(0,tfCaveWalkHeading+(tfCaveWatchHeading-tfCaveWalkHeading)*soft((f-.80)/.18),0);
-  if(!tfImportedHero.ready){
-   if(f>.10&&f<.83)actWalking(hero,(f-.10)*6.5,1);
-   else resetActing(hero);
-  }
+  if(tfCaveArrival)tfCaveArrival.progress=f;
+  if(!tfImportedHero.ready)tfCaveSeatedPose(f);
  });
 };
 const tfCavePreviousHeroUpdate=tfHeroUpdate;
 tfHeroUpdate=function(dt){
- const inArrival=tfCaveArrival&&document.body.classList.contains('in-cave')&&hero.visible&&
-  (cinema&&!tfCaveArrival.finished||state==='dialog'&&tfCaveArrival.finished);
- if(!inArrival||!tfImportedHero.ready){
-  if(tfCaveArrival&&(!hero.visible||!document.body.classList.contains('in-cave')))tfCaveArrival=null;
-  return tfCavePreviousHeroUpdate(dt);
+ if(tfCaveArrival&&cinema&&document.body.classList.contains('in-cave')){
+  if(tfImportedHero.ready)tfCaveSampleNeutral();
+  return;
  }
- const f=tfCaveArrival.progress;
- const walking=!tfCaveArrival.finished&&f>=.095&&f<.83;
- const actions=tfImportedHero.actions;
- const names=Object.keys(actions);
- const walk=names.find(n=>/^walk$/i.test(n))||names.find(n=>/walk/i.test(n));
- if(!walking||!walk){tfCavePlantIdle();return;}
- if(tfCaveIdleAction||tfImportedHero.current!==walk){
-  tfImportedHero.mixer.stopAllAction();
-  actions[walk].reset().setEffectiveWeight(1).setEffectiveTimeScale(.72).play();
-  tfImportedHero.current=walk;
-  tfCaveIdleAction=null;
- }
- tfImportedHero.mixer.update(Math.min(.060,Math.max(0,dt)));
+ return tfCavePreviousHeroUpdate(dt);
 };
 const tfCavePreviousRender=tfRigOnRender;
 tfRigOnRender=function(){
- tfCavePreviousRender();
- if(document.body.classList.contains('in-cave')){
-  // The base game applies a display wobble each frame; keep the dropped watch flat.
-  tfCaveGroundWatch();
-  if(tfCaveArrival&&tfCaveArrival.finished&&state==='dialog'&&hero.visible&&tfImportedHero.ready)
-   tfActAim('Neck','Head',new THREE.Vector3(.08,.97,-.18));
+ const cave=document.body.classList.contains('in-cave');
+ if(cave)tfCaveGroundWatch();
+ if(cave&&tfCaveArrival&&cinema&&hero.visible){
+  tfCaveSeatedPose(tfCaveArrival.progress);
+  return;
  }
+ return tfCavePreviousRender();
 };
 const tfCavePreviousExplore=enterExplore;
 enterExplore=function(...args){
- if(tfCaveArrival){tfCavePlantIdle();if(tfCaveIdleAction)tfCaveIdleAction.paused=false;}
- tfCaveArrival=null;tfCaveIdleAction=null;
+ if(tfCaveArrival){
+  tfCaveClearArrival();
+  tfMotionVelocity.set(0,0,0);
+  tfMotionKeys.forEach(k=>keys[k]=false);
+ }
  return tfCavePreviousExplore(...args);
 };
 const tfCavePreviousIntro=intro;
-intro=function(...args){if(tfCaveIdleAction)tfCaveIdleAction.paused=false;tfCaveArrival=null;tfCaveIdleAction=null;return tfCavePreviousIntro(...args);};
+intro=function(...args){tfCaveClearArrival();return tfCavePreviousIntro(...args);};
 $('start').onclick=intro;
-console.info('TIME FRACTURE: Stone Age walking arrival and grounded pocket watch');
+console.info('TIME FRACTURE: seated dazed Stone Age arrival, planted stand and immediate exploration');
