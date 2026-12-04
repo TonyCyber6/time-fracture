@@ -1601,8 +1601,8 @@ console.info('TIME FRACTURE: compact chest grip and staged hip-anchored bed exit
 
 // 2026-12-04: single coherent third-person retrieval and opening sequence.
 const tfChestV=(x,y,z)=>new THREE.Vector3(x,y,z);
-const tfChestStart=tfChestV(3.25,.026,2.55);
-const tfChestClear=tfChestV(2.50,.026,2.55);
+const tfChestStart=tfChestV(3.54,.026,2.55);
+const tfChestClear=tfChestV(2.65,.026,2.55);
 const tfChestCarry=tfChestV(2.53,1.03,2.55);
 const tfChestScale=.46;
 let tfChestScene='',tfChestF=0;
@@ -1675,7 +1675,7 @@ function tfChestActor(f,holding){
  tfActAim('Torso','Chest',tfActDir(0,1,.80*lean));
  if(down>.001){
   const forward=tfChestV(1,0,0);
-  for(const [side,advance] of [['L',.44],['R',-.40]]){
+  for(const [side,advance] of [['L',.12],['R',-.46]]){
    const foot=tfGetImportedBone('Foot.'+side);
    if(!foot)continue;
    const cur=foot.getWorldPosition(tfChestV(0,0,0));
@@ -1687,10 +1687,12 @@ function tfChestActor(f,holding){
  tfActArms(.08);
 }
 function tfChestSetPickup(f){
- const pull=soft((f-.39)/.23),lift=soft((f-.65)/.31);
- tfChestProp(tfChestStart.clone().lerp(tfChestClear,pull).lerp(tfChestCarry,lift));
- tfChestActor(f,false);
- const reach=soft((f-.17)/.19);
+ const pull=soft((f-.44)/.38);
+ // Keep both knees outside the chest's travel lane; stay kneeling throughout
+ // this shot. A separate camera cut reveals the already-held chest.
+ tfChestProp(tfChestStart.clone().lerp(tfChestClear,pull));
+ tfChestActor(Math.min(.58,f*.75),false);
+ const reach=soft((f-.13)/.30);
  tfChestGrip('L',reach);tfChestGrip('R',reach);
 }
 const tfChestPreviousRender=tfRigOnRender;
@@ -1720,10 +1722,15 @@ discoverHomeBox=function(){
   pose(161.16,1.36,.77,162.64,.57,2.55),
   pose(160.99,1.76,.77,162.43,.94,2.55),
   pose(160.99,2.22,1.02,162.28,1.25,2.55)
- ],9.2,()=>{
+ ],6.2,()=>{
   tfChestScene='carry';tfChestF=1;tfChestProp(tfChestCarry);
-  showDialog([{who:'Protagonist',text:'Wait... there is a box under my bed.'},
-   {who:'Protagonist',text:'How did this get here?'}],openHomeBox);
+  // Distinct hard cut from floor-level retrieval to a medium standing shot.
+  // Never interpolate the chest alone through the air.
+  film([pose(161.25,2.20,1.20,162.25,1.24,2.55),
+        pose(161.22,2.16,1.31,162.29,1.24,2.55)],1.5,()=>{
+   showDialog([{who:'Protagonist',text:'Wait... there is a box under my bed.'},
+    {who:'Protagonist',text:'How did this get here?'}],openHomeBox);
+  },()=>{});
  },f=>{
   tfChestF=f;
   if(f>.36&&!touched){touched=true;ch1Wood();}
@@ -1766,3 +1773,79 @@ const tfChestPriorIntro=intro;
 intro=function(...args){tfChestScene='';tfChestHideInserts();return tfChestPriorIntro(...args);};
 $('start').onclick=intro;
 console.info('TIME FRACTURE: unified third-person kneel, carry, open, flat watch');
+
+
+// Bed exit: use the real visible mattress's bounds, not guessed coordinates.
+function tfBedExitBounds(){
+ let result=new THREE.Box3();
+ photoRoom.updateMatrixWorld(true);
+ if(homeImportedFurniture){
+  homeImportedFurniture.traverse(o=>{
+   if(o.isMesh&&o.visible&&/^(full foam mattress|grey duvet)/i.test(o.name||'')){
+    result.union(new THREE.Box3().setFromObject(o));
+   }
+  });
+ }
+ if(result.isEmpty()){
+  const mattress=homeBed.children[5];
+  if(mattress)result.setFromObject(mattress);
+ }
+ if(result.isEmpty())result.set(tfChestV(163.20,.55,1.38),tfChestV(166.06,.96,5.78));
+ return result;
+}
+const tfClearExitRender=tfRigOnRender;
+tfRigOnRender=function(){
+ const active=homePhase==='opening'&&!boxFound&&photoRoom.visible&&hero.visible&&
+  cinema&&Math.abs(cinema.duration-5.6)<.02;
+ if(!active)return tfClearExitRender();
+ if(!tfImportedHero.ready)return;
+ tfExitNeutral();
+ if(tfHumanModelRestOffset===null)tfHumanModelRestOffset=tfImportedHero.visual.position.y;
+ tfImportedHero.visual.position.y=tfHumanModelRestOffset;
+ const f=Math.max(0,Math.min(1,cinema.elapsed/cinema.duration));
+ const bed=tfBedExitBounds(),edge=bed.min.x,top=bed.max.y;
+ const sit=soft((f-.02)/.28),turn=soft((f-.30)/.26),
+       drop=soft((f-.56)/.14),rise=soft((f-.71)/.27);
+ const sleepQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,Math.PI,0,'YXZ'));
+ const sitQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.PI,0,'YXZ'));
+ const outQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,-Math.PI/2,0,'YXZ'));
+ const hip=tfGetImportedBone('Hips')||tfGetImportedBone('Pelvis');
+ hero.position.set(0,0,0);hero.quaternion.copy(outQ);hero.updateMatrixWorld(true);
+ const hipH=hip?hip.getWorldPosition(tfChestV(0,0,0)).y:1.04;
+ hero.position.set(164.05,1.22,2.66);hero.quaternion.copy(sleepQ);hero.updateMatrixWorld(true);
+ const lying=hip?hip.getWorldPosition(tfChestV(0,0,0)):tfChestV(164.05,top+.16,3.6);
+ const z=Math.max(bed.min.z+.7,Math.min(bed.max.z-.7,lying.z));
+ // Sitting hips stay ABOVE the mattress, then shift to its actual aisle edge.
+ const seated=tfChestV(lying.x,top+.17,z);
+ const onEdge=tfChestV(edge+.07,top+.17,z);
+ const standing=tfChestV(edge-.62,hipH,z);
+ const hipGoal=lying.clone().lerp(seated,sit).lerp(onEdge,turn).lerp(standing,rise);
+ hero.quaternion.copy(sleepQ).slerp(sitQ,sit).slerp(outQ,turn);
+ hero.updateMatrixWorld(true);
+ if(hip){
+  hero.position.add(hipGoal.clone().sub(hip.getWorldPosition(tfChestV(0,0,0))));
+ }else{hero.position.copy(hipGoal).y-=hipH;}
+ hero.updateMatrixWorld(true);
+ const forward=tfChestV(0,0,1).applyQuaternion(hero.quaternion);forward.y=0;
+ if(forward.lengthSq()<.01)forward.set(0,0,-1);else forward.normalize();
+ for(const [side,sign] of [['L',1],['R',-1]]){
+  const foot=tfGetImportedBone('Foot.'+side);
+  if(!foot)continue;
+  const current=foot.getWorldPosition(tfChestV(0,0,0));
+  const across=tfChestV(-forward.z,0,forward.x);
+  // During sit-up the feet remain supported on the bed surface. Only once
+  // they've swung into the aisle may they descend to the carpet.
+  const onMattress=hipGoal.clone().addScaledVector(forward,.70).addScaledVector(across,sign*.16);
+  onMattress.y=top+.095;
+  const overAisle=tfChestV(edge-.64,top+.095,z+sign*.16);
+  const floor=tfChestV(edge-.64,.085,z+sign*.16);
+  const ankle=onMattress.lerp(overAisle,turn).lerp(floor,drop);
+  const target=current.lerp(ankle,sit);
+  if(target.x>edge-.09)target.y=Math.max(target.y,top+.075*sit);
+  tfExitPlant(side,target,forward);
+ }
+ tfActArms(.15+.22*sit*(1-rise));
+ tfActAim('Abdomen','Torso',tfActDir(0,1,.20*Math.sin(Math.PI*rise)));
+ hero.updateMatrixWorld(true);
+};
+console.info('TIME FRACTURE: hard-cut chest carry and mattress-bound bed exit');
