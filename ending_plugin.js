@@ -8,13 +8,13 @@
   lost:{title:'Lost in Time',subtitle:'There is no way home.',line:'No... please. Just take me home.',epilogue:'The watch could no longer find your original timeline. You remain caught between the worlds you visited, with no stable future and no path back home.'}
  };
  // Single grounded pocket watch on the real console surface.
- homeWatch.clear();homeWatch.position.set(4.46,1.195,-5.21);homeWatch.rotation.set(-Math.PI/2,0,0);
+ homeWatch.clear();homeWatch.position.set(5.94,1.195,-5.19);homeWatch.rotation.set(-Math.PI/2,0,0);homeWatch.scale.setScalar(.82);
  const caseMetal=new THREE.MeshStandardMaterial({color:0xb49b61,metalness:.62,roughness:.35});
  const body=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,.046,48),caseMetal);body.rotation.x=Math.PI/2;homeWatch.add(body);
  const rim=new THREE.Mesh(new THREE.TorusGeometry(.139,.011,8,48),caseMetal);rim.position.z=.025;homeWatch.add(rim);
  const crown=new THREE.Mesh(new THREE.CylinderGeometry(.029,.029,.044,12),caseMetal);crown.position.y=.163;homeWatch.add(crown);
  const loop=new THREE.Mesh(new THREE.TorusGeometry(.029,.007,8,20),caseMetal);loop.position.y=.197;homeWatch.add(loop);
- homeWatchGlow.position.set(4.46,1.3,-5.21);
+ homeWatchGlow.position.set(5.94,1.3,-5.19);
  const dial=new THREE.Mesh(new THREE.CircleGeometry(.126,40),new THREE.MeshStandardMaterial({color:0xe4d4a8,roughness:.66,metalness:.1}));
  dial.position.z=.024;homeWatch.add(dial);
  const center=new THREE.Mesh(new THREE.CircleGeometry(.017,16),new THREE.MeshStandardMaterial({color:0x503b23}));center.position.z=.037;homeWatch.add(center);
@@ -49,7 +49,7 @@
  }
  const alternateMonitor=screenArt('WELCOME, STRANGER','This user profile does not exist.');
  const alternateTV=screenArt('NO SIGNAL','The date cannot be verified.');
- const token=new THREE.Group();token.name='Carved Stone Age token';token.position.set(4.03,1.183,-5.18);
+ const token=new THREE.Group();token.name='Carved Stone Age token';token.position.set(4.00,1.183,-5.18);
  const stone=new THREE.MeshStandardMaterial({color:0x92734e,roughness:.96});
  const carving=new THREE.MeshStandardMaterial({color:0x493826,roughness:1});
  const tokenBody=new THREE.Mesh(new THREE.CylinderGeometry(.085,.095,.025,7),stone);token.add(tokenBody);
@@ -124,6 +124,11 @@
   originalRoomChildren.forEach(({o,visible})=>{if(alternate)o.visible=false;});
   alternateRoom.visible=alternate;
   homeWatch.visible=true;homeWatchGlow.visible=alternate;token.visible=mode==='good';
+  // Original console soundbar occupies x=4.09..5.79. Leave its clear right end free for the watch.
+  homeWatch.position.set(alternate?4.46:5.94,1.195,alternate?-5.21:-5.19);
+  homeWatch.scale.setScalar(alternate?1:.82);
+  homeWatchGlow.position.set(homeWatch.position.x,1.3,homeWatch.position.z);
+  if(watchTarget)watchTarget.pos.set(160+homeWatch.position.x,0,homeWatch.position.z);
   cleanReturnProps();
   if(alternate){scene.background.set(0x52646b);scene.fog.color.set(0x52646b);renderer.toneMappingExposure=1.0;}
   setWatch(mode);
@@ -144,7 +149,7 @@
   const result=originalEnter(atStart);if(homePhase==='final'&&activeEnding)refreshFinalObjective();return result;
  };
  const watchTarget=homeTargets.find(t=>t.id==='homeWatch');
- if(watchTarget){watchTarget.label='Examine the pocket watch · finish story';watchTarget.range=2.9;watchTarget.pos.set(164.46,0,-5.21);watchTarget.fn=()=>inspectHome('watch');}
+ if(watchTarget){watchTarget.label='Examine the pocket watch · finish story';watchTarget.range=2.9;watchTarget.pos.set(165.94,0,-5.19);watchTarget.fn=()=>inspectHome('watch');}
  function complete(mode){
   const data=outcomes[mode];state='completed';cinema=null;hero.visible=mode==='lost';
   releaseControls();document.body.classList.remove('tfFpsExplore');if(mode!=='lost')document.body.classList.remove('cinematic');
@@ -163,7 +168,7 @@
   const mode=activeEnding||resolveChoice();if(mode==='lost')return lostSequence();
   const data=outcomes[mode];homeVisitCount.add('watch');setWatch(mode);releaseControls();hero.visible=false;
   const shots=mode==='good'?
-   [pose(163.4,2.3,-3.72,164.25,1.20,-5.20),pose(164.0,1.89,-4.28,164.25,1.20,-5.20),pose(164.2,1.70,-4.56,164.25,1.20,-5.20)]:
+   [pose(164.0,2.28,-4.58,164.0,1.18,-5.18),pose(165.74,2.08,-4.73,165.94,1.21,-5.19),pose(165.87,1.83,-5.00,165.94,1.21,-5.19)]:
    [pose(162.15,2.1,-2.8,164.94,1.92,-5.0),pose(163.1,2.1,-3.7,164.94,1.92,-5.0),pose(164.2,1.70,-4.56,164.46,1.20,-5.21)];
   let ticked=false;
   film(shots,5.2,()=>showDialog([{who:'Protagonist',text:mode==='good'?'The hunter’s token. I still have it.':'The walls, the furniture, even the things I own... everything has changed.'},{who:'Protagonist',text:data.line}],()=>finishWithFade(mode)),f=>{
@@ -209,7 +214,8 @@
   const voidLight=new THREE.HemisphereLight(0xffffff,0xbfc6cc,2.8);scene.add(voidLight);
   const keyLight=new THREE.DirectionalLight(0xffffff,2.5);keyLight.position.set(3,7,5);scene.add(keyLight);
   scene.background.set(0xffffff);scene.fog.color.set(0xffffff);scene.fog.density=0;renderer.toneMappingExposure=1.15;
-  hero.visible=true;hero.position.set(0,0,0);hero.rotation.set(0,0,0);resetActing(hero);tfHeroPlayAction('Idle',.1);
+  hero.visible=true;hero.position.set(0,0,0);hero.rotation.set(0,0,0);hero.scale.setScalar(1);resetActing(hero);
+  if(tfImportedHero.ready){tfImportedHero.mixer.stopAllAction();tfImportedHero.current='';tfHeroPlayAction('Idle',.01);}
   $('fade').style.opacity='0';
   film([pose(3.5,2.1,6.1,0,1.05,0),pose(2.65,1.75,5.25,0,1.1,0),pose(1.7,1.65,4.8,0,1.15,0)],5.5,()=>showDialog([
    {who:'Protagonist',text:'Where... am I? There is nothing here.'},
@@ -219,22 +225,22 @@
  }
  function lostSequence(){
   activeEnding='lost';endingStarted=true;releaseControls();$('watch').classList.add('hidden');
+  if(tfCaveArrival)tfCaveClearArrival();
+  hero.visible=false;
   const eras=[
    {world:'future',label:'THE FUTURE',shots:[pose(-3.8,3.2,4,0,1.7,2.6),pose(3.8,2.6,1.8,2.55,1.9,-2.45)]},
    {world:'war',label:'1944',shots:[pose(3.9,2.7,4.3,.1,1.5,2.8),pose(-4.5,2.35,.5,-3.6,1.8,-3.8)]},
    {world:'medieval',label:'THE FORGOTTEN KINGDOM',shots:[pose(3.1,2.8,5.3,.2,1.3,2.1),pose(-1.8,1.9,4.2,.2,1.4,2.1)]},
-   {world:'cave',label:'THE STONE AGE',shots:[pose(7,4.5,13,0,2,0),pose(1,2.8,8,0,1.3,5)]},
-   {world:'future',label:'NO STABLE TIMELINE',shots:[pose(3.8,2.6,4.1,0,1.5,2.6),pose(1.5,1.95,4.8,0,1.5,2.6)]}
+   {world:'cave',label:'THE STONE AGE',shots:[pose(7,4.5,13,0,2,0),pose(1,2.8,8,0,1.3,5)]}
   ];
   function segment(i){
    if(i>=eras.length){state='film';$('fade').style.background='#ffffff';$('fade').style.opacity='1';return setTimeout(enterLostVoid,550);}
-   const e=eras[i],last=i===eras.length-1;state='film';$('fade').style.background='#d4e9fa';$('fade').style.opacity='1';
+   const e=eras[i];state='film';$('fade').style.background='#d4e9fa';$('fade').style.opacity='1';
    setTimeout(()=>{
-    setWorld(e.world);hero.visible=last;hunter.visible=false;
-    if(last){hero.position.set(0,0,2.6);hero.rotation.y=0;resetActing(hero);}
-    $('fade').style.opacity='0';chapterCard(e.label,last?2400:1400);
+    setWorld(e.world);hero.visible=false;hunter.visible=false;
+    $('fade').style.opacity='0';chapterCard(e.label,1400);
     if(ch1AudioEnabled)ch1Tone(140+i*23,.7,.025,'sine',0,0);
-    film(e.shots,last?3.2:2.2,()=>segment(i+1));
+    film(e.shots,2.2,()=>segment(i+1));
    },440);
   }
   segment(0);
