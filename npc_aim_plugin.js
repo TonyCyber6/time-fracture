@@ -373,7 +373,7 @@
     for(const k of [0,1,2]){
       const theta=k*Math.PI*2/3;
       const notch=new THREE.Mesh(new THREE.BoxGeometry(.065,.04,.10),new THREE.MeshStandardMaterial({color:0x6d5530,roughness:.75,metalness:.4}));
-      notch.position.set(Math.cos(theta)*.355,-.087,Math.sin(theta)*.355);
+      notch.position.set(Math.cos(theta)*.355,.087,Math.sin(theta)*.355);
       notch.rotation.y=-theta;f.plate.add(notch);
     }
   }
@@ -423,7 +423,7 @@
     const mark=new THREE.Mesh(new THREE.BoxGeometry(.012,.035,.009),dark);
     mark.position.set(.190*Math.cos(ang),.190*Math.sin(ang),.029);mark.rotation.z=ang-Math.PI/2;relic.add(mark);
   }
-  const gear=new THREE.Group();gear.position.set(.083,.067,-.045);relic.add(gear);
+  const gear=new THREE.Group();gear.position.set(-.014,.061,-.020);relic.add(gear);
   const cog=new THREE.Mesh(new THREE.CylinderGeometry(.078,.078,.018,24),edgeMat);cog.rotation.x=Math.PI/2;gear.add(cog);
   for(let i=0;i<12;i++){
     const a=i*Math.PI/6, tooth=new THREE.Mesh(new THREE.BoxGeometry(.026,.021,.019),brass);
