@@ -287,7 +287,7 @@
     routeMap:[-1,2.78,-1.61,1.93,1.26,.22],patch:[0,1.66,-1.05,2.0,1.31,.43],
     watchCase:[0,.75,0,.74,.6,.52],echo:[0,1.6,0,.8,1.5,.8],
     optics:[0,1.5,0,1.2,.9,.65],synchronizer:[0,1.15,0,1.15,.8,.6],
-    watchgate:[0,1.10,0,.49,1.0,.43],warExit:[0,1.15,0,.85,1.15,.85],
+    watchgate:[0,1.10,0,.49,1.0,.43],warExit:[0,1.03,0,.43,.80,.38],
     futureExit:[0,.22,0,1.15,.32,1.15],fracture:[0,1.95,.7,1.55,1.85,.45]
   };
   const fracture={id:'fracture',label:'Approach time fracture',pos:new THREE.Vector3(0,0,7.5),range:3.4,fn:()=>escapeChoice()};
@@ -1104,4 +1104,116 @@
     return oldUpdate(dt,t,cinematicDt);
   };
   console.info('TIME FRACTURE: stationary medieval shots, oak gate, WWII cursor and operator turn');
+})();
+
+
+// Chapter 03 exit: visible relay-linked watch activator and cinematic time fracture.
+(function(){
+  const gate=warTargets.find(t=>t.id==='warExit');
+  const gx=1.58,gz=-13.0,pz=-16.5;
+  const station=new THREE.Group();station.position.set(gx,0,gz);warPreview.add(station);
+  const dark=new THREE.MeshStandardMaterial({color:0x303b36,metalness:.65,roughness:.62});
+  const olive=new THREE.MeshStandardMaterial({color:0x626957,metalness:.45,roughness:.7});
+  const brass=new THREE.MeshStandardMaterial({color:0xa78b57,metalness:.72,roughness:.45});
+  const glow=new THREE.MeshStandardMaterial({color:0x75dce8,emissive:0x40dfff,emissiveIntensity:.02,roughness:.35});
+  const mesh=(geo,mat,x,y,z,parent=station)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m;};
+  const box=(w,h,d,mat,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
+  box(.81,.12,.76,dark,0,.06,0);
+  box(.50,.91,.49,olive,0,.57,0);
+  box(.82,.52,.66,dark,0,1.23,0);
+  box(.86,.08,.70,olive,0,1.51,0);
+  // Two exposed faces make the station recognizable from either end of the corridor.
+  for(const side of [-1,1]){
+    const z=side*.342;
+    const plate=mesh(new THREE.CylinderGeometry(.207,.207,.045,32),brass,0,1.27,z);plate.rotation.x=Math.PI/2;
+    mesh(new THREE.TorusGeometry(.151,.023,8,36),glow,0,1.27,z+side*.027);
+    const socket=mesh(new THREE.CylinderGeometry(.122,.122,.033,32),dark,0,1.27,z+side*.039);socket.rotation.x=Math.PI/2;
+    for(const x of [-.30,.30]){
+      const bolt=mesh(new THREE.CylinderGeometry(.033,.033,.03,10),brass,x,1.09,z);bolt.rotation.x=Math.PI/2;
+      const lamp=mesh(new THREE.SphereGeometry(.043,12,8),glow,x,1.39,z+side*.015);lamp.scale.z=.65;
+    }
+    const tex=wLabel('WATCH RELAY',512,128,'#27332f','#e1d5b0');
+    const sign=mesh(new THREE.PlaneGeometry(.66,.14),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}),0,.92,z+side*.012);
+    if(side<0)sign.rotation.y=Math.PI;
+  }
+  // Side socket faces the walkable aisle; attached power conduit reaches the floor.
+  const sideRing=mesh(new THREE.TorusGeometry(.18,.027,8,40),glow,-.423,1.27,0);sideRing.rotation.y=Math.PI/2;
+  const sidePlate=mesh(new THREE.CylinderGeometry(.14,.14,.04,24),brass,-.428,1.27,0);sidePlate.rotation.z=Math.PI/2;
+  mesh(new THREE.CylinderGeometry(.05,.05,1.05,12),dark,.34,.58,.22);
+  mesh(new THREE.CylinderGeometry(.09,.09,.09,16),brass,0,1.59,0);
+  mesh(new THREE.SphereGeometry(.12,18,12),glow,0,1.70,0);
+  const beacon=new THREE.PointLight(0x65e8ff,0,6,2);beacon.position.set(-.3,1.72,0);station.add(beacon);
+  station.traverse(o=>{if(o.isMesh){o.userData.action='warExit';clickable.push(o);}});
+  gate.pos.set(gx,0,gz);gate.range=2.65;gate.label='Activate pocket watch at the relay';
+  gate.enabled=()=>warFragmentTaken&&!warEndingStarted;
+  gate.fn=()=>warEnding();
+  const oldNav=warNav;
+  warNav=function(p){return oldNav(p)&&!(Math.abs(p.x-gx)<.64&&Math.abs(p.z-gz)<.60);};
+  const portal=new THREE.Group();portal.position.set(0,1.63,pz);portal.visible=false;warPreview.add(portal);
+  const ringMat=new THREE.MeshBasicMaterial({color:0x79eaff,transparent:true,opacity:.9,depthWrite:false});
+  const rim=mesh(new THREE.TorusGeometry(1.05,.075,12,80),ringMat,0,0,0,portal);rim.scale.y=1.40;
+  const rim2=mesh(new THREE.TorusGeometry(1.16,.023,8,80),ringMat,0,0,.015,portal);rim2.scale.y=1.40;
+  const cv=document.createElement('canvas');cv.width=cv.height=256;const ctx=cv.getContext('2d');
+  const grad=ctx.createRadialGradient(128,128,0,128,128,126);
+  grad.addColorStop(0,'rgba(232,250,255,.98)');grad.addColorStop(.35,'rgba(88,191,247,.8)');grad.addColorStop(.77,'rgba(46,138,223,.48)');grad.addColorStop(1,'rgba(50,164,255,0)');
+  ctx.fillStyle=grad;ctx.fillRect(0,0,256,256);
+  const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
+  const surface=mesh(new THREE.PlaneGeometry(2.24,3.16),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}),0,0,.025,portal);
+  const portalLight=new THREE.PointLight(0x7ce6ff,0,8,2);portalLight.position.z=.35;portal.add(portalLight);
+  let exitShot=null,walkShot=null;
+  const oldReset=resetWar;resetWar=function(...args){portal.visible=false;exitShot=null;walkShot=null;return oldReset(...args);};
+  const oldObj=updateObj;
+  updateObj=function(s,...args){
+    if(warPreview.visible&&typeof s==='string'&&warFragmentTaken&&!warEndingStarted&&(s.includes('corridor')||s.includes('travel through time')))
+      s='The third watch piece powers a glowing watch relay in the access corridor. Approach it and press E while looking at it.';
+    return oldObj(s,...args);
+  };
+  warEnding=function(){
+    if(warEndingStarted||!warFragmentTaken)return;
+    warEndingStarted=true;hero.visible=true;hero.position.set(.42,0,gz);hero.rotation.set(0,Math.PI/2,0);resetActing(hero);
+    film([pose(-1.62,2.25,gz+2.6,.85,1.45,gz),pose(-1.48,2.05,gz-.85,.85,1.40,gz),pose(-.95,2.25,gz+1.55,.93,1.5,gz)],3.5,()=>showDialog([
+      {who:'Protagonist',text:'The relay is reacting to the third piece of my watch.'},
+      {who:'Radio Operator (radio)',text:'The emergency transmitter is working. We have one chance to warn the others before the bunker goes dark.'},
+      {who:'Your response',text:'Do you stay to send the warning?',options:[
+        {text:'Help send the warning first',action:()=>warChoice='warn',next:warOutro},
+        {text:'Escape before the bunker is struck',action:()=>warChoice='leave',next:warOutro}
+      ]}
+    ]),f=>{hero.userData.head.rotation.x=.10*soft(f);});
+    exitShot=cinema;
+  };
+  const oldJump=jumpToFuture;
+  jumpToFuture=function(){
+    hero.visible=true;hero.position.set(0,0,-13.75);hero.rotation.set(0,Math.PI,0);resetActing(hero);
+    portal.visible=true;portal.scale.setScalar(.08);
+    chapterCard('THE NEXT FRACTURE',2500);
+    film([pose(-1.65,2.4,-11.6,0,1.6,-15.15),pose(1.55,2.25,-13.1,0,1.7,-15.8),pose(.8,2.1,-15.15,0,1.65,pz)],3.7,()=>{walkShot=null;oldJump();},f=>{
+      const opening=soft(Math.min(1,f/.32));
+      portal.scale.setScalar(.08+.92*opening);portalLight.intensity=opening*8;
+      const travel=Math.max(0,Math.min(1,(f-.28)/.72));
+      hero.position.z=-13.75-2.92*travel;
+    });
+    walkShot=cinema;
+  };
+  const oldHero=tfHeroUpdate;
+  tfHeroUpdate=function(dt){
+    if(warPreview.visible&&state==='film'&&cinema&&(cinema===exitShot||cinema===walkShot)){
+      if(tfImportedHero.ready){
+        const walking=cinema===walkShot&&cinema.elapsed/cinema.duration>=.28;
+        tfHeroPlayAction(walking?'Walk':'Idle',.12);
+        tfImportedHero.mixer.update(Math.min(.06,Math.max(0,dt)));
+      }
+      return;
+    }
+    return oldHero(dt);
+  };
+  const oldUpdate=update;
+  update=function(dt,t,cinematicDt=dt){
+    if(warPreview.visible){
+      glow.emissiveIntensity=warFragmentTaken?2.3+.45*Math.sin(t*3):.02;
+      beacon.intensity=warFragmentTaken?2.5+.5*Math.sin(t*3):0;
+      if(portal.visible){ringMat.opacity=.78+.17*Math.sin(t*5);surface.material.opacity=.87+.10*Math.sin(t*4);}
+    }
+    return oldUpdate(dt,t,cinematicDt);
+  };
+  window.TIME_FRACTURE_WAR_EXIT=()=>({position:gate.pos.toArray(),charged:warFragmentTaken,portalVisible:portal.visible,activated:warEndingStarted});
 })();
