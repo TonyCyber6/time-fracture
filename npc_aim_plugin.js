@@ -1268,3 +1268,123 @@
   };
   window.TIME_FRACTURE_WAR_EXIT=()=>({position:gate.pos.toArray(),charged:warFragmentTaken,portalVisible:portal.visible,activated:warEndingStarted});
 })();
+
+
+// Chapter 03: seal entrance shell, remove legacy blank sign, rebuild receiver.
+(function(){
+  const near=(a,b)=>Math.abs(a-b)<.015;
+  const blank=warPreview.children.find(o=>o.isMesh&&o.geometry.type==='PlaneGeometry'&&near(o.position.x,2.7)&&near(o.position.y,3.3)&&near(o.position.z,-5.91));
+  if(blank)warPreview.remove(blank);
+  // Entrance floor and ceiling extend to z=6. Close this missing end face.
+  wBox(13.05,5.9,.40,warConcrete,0,2.8,5.80);
+  // Fill the small corridor-to-room seam, keeping the walkable doorway open.
+  for(const s of [-1,1]){
+    wBox(.40,5.7,.42,warConcrete,s*2.80,2.8,-6.15);
+    wBox(.16,4.5,.20,warSteel,s*2.57,2.25,-5.90);
+    wBox(.13,.16,11.65,warSteel,s*6.06,.10,0);
+  }
+  wBox(12.1,.16,.13,warSteel,0,.10,5.57);
+  wBox(5.30,.16,.20,warSteel,0,4.65,-5.90);
+  // A closed bunker entrance hatch adds depth without opening the playable boundary.
+  wBox(2.78,3.88,.15,warSteel,0,1.94,5.51);
+  const hatchMat=new THREE.MeshStandardMaterial({color:0x4b514b,metalness:.53,roughness:.79});
+  wBox(2.46,3.53,.15,hatchMat,0,1.80,5.40);
+  for(const x of [-1.26,1.26])for(const y of [.29,1.05,1.85,2.65,3.50]){
+    const bolt=wCylinder(.055,.055,.035,warBrass,x,y,5.30);bolt.rotation.x=Math.PI/2;
+  }
+  for(const y of [.75,2.85])wBox(.28,.23,.18,warSteel,-1.12,y,5.25);
+  const hatchWheel=warPart(new THREE.TorusGeometry(.31,.047,10,40),warSteel,.54,1.73,5.24);
+  for(let i=0;i<4;i++){
+    const bar=wBox(.51,.041,.045,warSteel,.54,1.73,5.24);bar.rotation.z=i*Math.PI/4;
+  }
+  const hub=wCylinder(.09,.09,.12,warBrass,.54,1.73,5.22);hub.rotation.x=Math.PI/2;
+  // Hide only the original radio chassis and its face details. Preserve desk,
+  // frequency note, lights, puzzle target, and all other chapter objects.
+  for(const o of [...warPreview.children]){
+    if(!o.isMesh)continue;
+    const p=o.position;
+    if(p.x>=-4.50&&p.x<=-2.60&&p.y>=1.49&&p.y<=2.22&&p.z>=-4.02&&p.z<=-3.55){
+      warPreview.remove(o);
+      const i=clickable.indexOf(o);if(i>=0)clickable.splice(i,1);
+    }
+  }
+  const radio=new THREE.Group();radio.name='1944 Shortwave Receiver';radio.position.set(-3.55,1.31,-3.96);warPreview.add(radio);
+  const metal=new THREE.MeshStandardMaterial({color:0x4c5545,metalness:.48,roughness:.68});
+  const face=new THREE.MeshStandardMaterial({color:0x252a26,metalness:.58,roughness:.61});
+  const trim=new THREE.MeshStandardMaterial({color:0x73776a,metalness:.75,roughness:.52});
+  const rubber=new THREE.MeshStandardMaterial({color:0x141714,roughness:.91});
+  const brass=new THREE.MeshStandardMaterial({color:0x9b8353,metalness:.65,roughness:.46});
+  const lampMat=new THREE.MeshStandardMaterial({color:0x79aa67,emissive:0x5ea63c,emissiveIntensity:.7,roughness:.30});
+  function part(g,m,x,y,z,parent=radio){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
+  function bx(w,h,d,m,x,y,z,parent=radio){return part(new THREE.BoxGeometry(w,h,d),m,x,y,z,parent);}
+  function cyl(r,h,m,x,y,z,parent=radio){const o=part(new THREE.CylinderGeometry(r,r,h,24),m,x,y,z,parent);o.rotation.x=Math.PI/2;return o;}
+  function tube(points,r,m,parent=radio){return part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),18,r,8,false),m,0,0,0,parent);}
+  function panel(w,h,x,y,z,draw){
+    const cv=document.createElement('canvas');cv.width=768;cv.height=Math.round(768*h/w);
+    const ctx=cv.getContext('2d');draw(ctx,cv.width,cv.height);
+    const map=new THREE.CanvasTexture(cv);map.colorSpace=THREE.SRGBColorSpace;
+    return part(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map,roughness:.77,metalness:.12}),x,y,z);
+  }
+  // Reinforced steel field receiver, raised feet, corner armor and recessed face.
+  for(const x of [-.78,.78])for(const z of [-.28,.28])bx(.18,.075,.16,rubber,x,.0375,z);
+  bx(1.86,.94,.82,metal,0,.545,0);
+  bx(1.79,.84,.045,face,0,.55,.425);
+  for(const x of [-.90,.90])bx(.07,.98,.86,trim,x,.545,0);
+  for(const y of [.09,1.00])bx(1.90,.055,.86,trim,0,y,0);
+  for(const x of [-.80,.80])for(const y of [.17,.92]){
+    cyl(.033,.024,trim,x,y,.462);bx(.042,.008,.005,face,x,y,.477);
+  }
+  // A hand-painted tuning scale, realistic analog meter and speaker grille.
+  panel(.87,.24,-.29,.79,.452,(ctx,w,h)=>{
+    ctx.fillStyle='#d5c6a0';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#4c483a';ctx.lineWidth=3;ctx.strokeRect(7,7,w-14,h-14);
+    ctx.fillStyle='#312d25';ctx.font='bold 22px monospace';ctx.textAlign='center';
+    ctx.fillText('SHORT WAVE  /  MHz',w/2,30);
+    for(let i=0;i<=60;i++){const x=36+i*(w-72)/60;ctx.beginPath();ctx.moveTo(x,h*.41);ctx.lineTo(x,h*(i%10===0?.73:i%5===0?.63:.55));ctx.stroke();}
+    ctx.font='22px monospace';for(let i=0;i<7;i++)ctx.fillText(String(3+i),36+i*(w-72)/6,h*.91);
+  });
+  const needle=bx(.012,.12,.012,brass,-.29,.77,.465);
+  panel(.42,.28,.51,.78,.453,(ctx,w,h)=>{
+    ctx.fillStyle='#cbbd91';ctx.fillRect(0,0,w,h);
+    const cx=w/2,cy=h*.86,r=h*.68;ctx.strokeStyle='#39382d';ctx.lineWidth=5;ctx.beginPath();ctx.arc(cx,cy,r,Math.PI*1.16,Math.PI*1.84);ctx.stroke();
+    for(let i=0;i<=10;i++){const a=Math.PI*(1.16+i*.068);ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);ctx.lineTo(cx+Math.cos(a)*(r-18),cy+Math.sin(a)*(r-18));ctx.stroke();}
+    ctx.fillStyle='#343329';ctx.font='bold 34px monospace';ctx.textAlign='center';ctx.fillText('SIGNAL',cx,h*.46);
+  });
+  const meterNeedle=bx(.012,.13,.014,brass,.51,.72,.469);meterNeedle.rotation.z=.75;
+  cyl(.233,.025,trim,-.56,.42,.459);
+  cyl(.207,.026,rubber,-.56,.42,.475);
+  for(let ix=-4;ix<=4;ix++)for(let iy=-4;iy<=4;iy++){
+    const x=ix*.041,y=iy*.041;if(x*x+y*y>.187*.187)continue;
+    cyl(.012,.007,trim,-.56+x,.42+y,.491);
+  }
+  function knob(x,y,r){
+    cyl(r+.025,.028,trim,x,y,.464);const o=cyl(r,.095,rubber,x,y,.509);
+    for(let i=0;i<12;i++){const a=i*Math.PI/6;const rib=bx(.018,.032,.075,face,x+Math.sin(a)*r,y+Math.cos(a)*r,.51);rib.rotation.z=-a;}
+    bx(.012,r*.63,.008,brass,x,y+r*.22,.559);return o;
+  }
+  knob(-.08,.40,.14);knob(.28,.40,.10);knob(.60,.40,.10);
+  for(const x of [-.07,.26,.59]){cyl(.041,.027,trim,x,.20,.468);const sw=bx(.026,.072,.037,brass,x,.22,.495);sw.rotation.z=-.3;}
+  const status=cyl(.035,.022,lampMat,.78,.58,.467);
+  panel(.71,.09,.30,.13,.455,(ctx,w,h)=>{ctx.fillStyle='#353a30';ctx.fillRect(0,0,w,h);ctx.fillStyle='#d2c6a0';ctx.font='bold '+Math.floor(h*.54)+'px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('FIELD RECEIVER  •  1944',w/2,h/2);});
+  // Raised cooling louvers and attached grab handles on the side panels.
+  for(const side of [-1,1]){
+    for(let i=0;i<7;i++)bx(.028,.028,.47,face,side*.942,.36+i*.065,-.06);
+    tube([[side*.95,.48,-.30],[side*1.05,.48,-.27],[side*1.07,.48,0],[side*1.05,.48,.27],[side*.95,.48,.30]],.031,trim);
+  }
+  const socket=cyl(.07,.04,brass,-.76,.86,-.43);socket.rotation.x=Math.PI/2;
+  // Attached antenna lead coils down the rear of the desk.
+  tube([[-.76,.86,-.43],[-.78,.71,-.48],[-.78,.20,-.48],[-.72,.03,-.43],[-.49,.02,-.42]],.025,rubber);
+  // Preserve interaction even when aiming at the newly modeled front or side.
+  radio.traverse(o=>{if(o.isMesh){o.userData.action='radio';clickable.push(o);}});
+  const prev=update;
+  update=function(dt,t,cinematicDt=dt){
+    if(warPreview.visible){
+      const f=Math.max(0,Math.min(1,(warFreq-3)/6));
+      needle.position.x=-.29+(f-.5)*.75;
+      meterNeedle.rotation.z=.82-1.64*warSignalStrength()/100;
+      lampMat.emissiveIntensity=warTuned?1.5:.45+.12*Math.sin(t*3);
+    }
+    return prev(dt,t,cinematicDt);
+  };
+  window.TIME_FRACTURE_BUNKER_V12=()=>({blankRemoved:!blank||!blank.parent,receiver:radio.name,entranceClosed:true});
+})();
