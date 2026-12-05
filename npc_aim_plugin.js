@@ -883,10 +883,38 @@
     part(new THREE.TorusGeometry(2.65,.19,8,30,Math.PI),trim,0,2.95,z);
     for(const x of [-2.9,2.9])box(.72,.21,.72,trim,x,2.94,z);
   }
-  // Closed carved oak gate at the far end and grounded hall furnishings.
-  for(let i=0;i<7;i++)box(.36,3.55,.12,wood,-1.08+i*.36,1.82,-23.78);
-  for(const y of [.8,2.6])box(2.60,.14,.16,iron,0,y,-23.68);
-  part(new THREE.TorusGeometry(.16,.04,8,16),gold,.25,1.45,-23.56);
+  // Flush, arched oak gate with individual timber staves and forged hardware.
+  for(const m of baseMeshes)if(m.isMesh&&m.material===castleDark&&Math.abs(m.position.z+24.20)<.03&&Math.abs(m.position.x)<.03&&m.geometry.parameters?.height===3.8)m.visible=false;
+  const gateZ=-24.12,gateRadius=1.24,gateSpring=2.48;
+  const grain=document.createElement('canvas');grain.width=128;grain.height=512;
+  const gc=grain.getContext('2d');gc.fillStyle='#836044';gc.fillRect(0,0,128,512);
+  let gs=827;const gr=()=>{gs=(Math.imul(gs,1664525)+1013904223)>>>0;return gs/4294967296;};
+  for(let i=0;i<210;i++){const x=gr()*128,y=gr()*512;gc.strokeStyle=gr()<.5?'rgba(38,22,12,.20)':'rgba(220,170,100,.16)';gc.lineWidth=.4+gr()*2;gc.beginPath();gc.moveTo(x,y);gc.bezierCurveTo(x-3,y+45,x+4,y+120,x,y+150+gr()*200);gc.stroke();}
+  const oak=new THREE.CanvasTexture(grain);oak.wrapS=oak.wrapT=THREE.RepeatWrapping;oak.repeat.set(1.4,.3);if('colorSpace' in oak)oak.colorSpace=THREE.SRGBColorSpace;
+  const topAt=x=>gateSpring+Math.sqrt(Math.max(0,gateRadius*gateRadius-x*x));
+  const boards=9;
+  for(let i=0;i<boards;i++){
+    const a=-gateRadius+i*2*gateRadius/boards+.008,b=-gateRadius+(i+1)*2*gateRadius/boards-.008;
+    const shape=new THREE.Shape();shape.moveTo(a,.055);shape.lineTo(b,.055);shape.lineTo(b,topAt(b));
+    for(let j=1;j<=8;j++){const x=b+(a-b)*j/8;shape.lineTo(x,topAt(x));}shape.closePath();
+    const mat=standard([0x9b7756,0x896345,0x94704d,0xa17c59][i%4]);mat.map=oak;
+    const stave=part(new THREE.ExtrudeGeometry(shape,{depth:.095,bevelEnabled:true,bevelSegments:1,bevelSize:.006,bevelThickness:.006,steps:1}),mat,0,0,gateZ);stave.castShadow=true;
+  }
+  const rim=standard(0x726b60);
+  for(const x of [-1.35,1.35])box(.23,2.50,.17,rim,x,1.25,gateZ+.025);
+  part(new THREE.TorusGeometry(1.35,.115,8,36,Math.PI),rim,0,gateSpring,gateZ+.025);
+  const forged=standard(0x343431,.72,.58);
+  for(const y of [.76,2.19]){
+    for(const side of [-1,1]){
+      const strap=new THREE.Shape();strap.moveTo(0,-.055);strap.lineTo(.99,-.055);strap.lineTo(1.10,0);strap.lineTo(.99,.055);strap.lineTo(0,.055);strap.closePath();
+      const hinge=part(new THREE.ExtrudeGeometry(strap,{depth:.022,bevelEnabled:false}),forged,side*1.17,y,gateZ+.102);hinge.scale.x=-side;
+      for(const dx of [.12,.40,.72,.98]){const rivet=part(new THREE.SphereGeometry(.025,8,6),forged,side*(1.17-dx),y,gateZ+.132);rivet.scale.z=.55;}
+    }
+  }
+  for(const x of [-.24,.24]){
+    const plate=part(new THREE.CylinderGeometry(.085,.085,.025,12),forged,x,1.48,gateZ+.13);plate.rotation.x=Math.PI/2;
+    const ring=part(new THREE.TorusGeometry(.078,.014,8,20),forged,x,1.41,gateZ+.163);ring.rotation.x=.22;
+  }
   const runner=standard(0x613c39);const rugEdge=standard(0x9a794b);
   for(const [z,len] of [[0,8],[-14.7,12.6]]){
     box(1.65,.025,len,runner,0,.016,z);
@@ -988,4 +1016,90 @@
     return oldUpdate(dt,t,cinematicDt);
   };
   window.TIME_FRACTURE_CASTLE=()=>({windows:3,watchTarget:gate.pos.toArray(),charged:storageSolved,grounds:outside.children.length});
+})();
+
+
+// Final playtest fixes: stationary medieval acting and WWII controls.
+(function(){
+  let stationaryShot=null;
+  const arrival=medievalArrival;
+  medievalArrival=function(...args){const result=arrival(...args);stationaryShot=cinema;return result;};
+  const ending=medievalEnding;
+  medievalEnding=function(...args){const previous=cinema;const result=ending(...args);if(cinema&&cinema!==previous)stationaryShot=cinema;return result;};
+  const oldHero=tfHeroUpdate;
+  tfHeroUpdate=function(dt){
+    if(stationaryShot&&cinema===stationaryShot&&state==='film'){
+      if(tfImportedHero.ready){tfHeroPlayAction('Idle',.10);tfImportedHero.mixer.update(Math.min(.06,Math.max(0,dt)));}
+      return;
+    }
+    if(stationaryShot&&cinema!==stationaryShot)stationaryShot=null;
+    return oldHero(dt);
+  };
+
+  // Cursor must be free for the actual puzzle states, not just "warPuzzle".
+  const releaseWarCursor=()=>{
+    if(!['warRadio','warPatch'].includes(state))return;
+    drag=false;
+    if(tfFpsLocked()&&document.exitPointerLock)document.exitPointerLock();
+  };
+  for(const id of ['radio','patch']){
+    const target=warTargets.find(t=>t.id===id);
+    if(!target)continue;
+    const action=target.fn;
+    target.fn=function(...args){const result=action(...args);releaseWarCursor();return result;};
+  }
+  // Covers direct calls and future panels too, without changing normal FPS look.
+  const oldUpdate=update;
+  const operatorRest=radioOperator.rotation.y;
+  const angleDelta=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
+  let operatorTurn=null;
+  const turnOperator=(goal,done)=>{
+    operatorTurn={from:radioOperator.rotation.y,goal,elapsed:0,done};
+  };
+  const operatorTarget=warTargets.find(t=>t.id==='radioOperator');
+  const playerFacing=()=>Math.atan2(player.x-radioOperator.position.x,player.z-radioOperator.position.z);
+  const operatorFacing=(x,z)=>Math.atan2(x-radioOperator.position.x,z-radioOperator.position.z);
+  const priorWarExplore=enterWarExplore;
+  enterWarExplore=function(...args){
+    const result=priorWarExplore(...args);
+    if(tfFpsDesktop&&!tfFpsLocked()&&tfFpsCanvas.requestPointerLock&&navigator.userActivation?.isActive){
+      try{const pending=tfFpsCanvas.requestPointerLock();if(pending?.catch)pending.catch(()=>{});}catch(e){}
+    }
+    return result;
+  };
+  talkOperator=function(){
+    if(state!=='warExplore')return;
+    state='warOperatorTurn';nearbyId='';$('actions').innerHTML='';document.body.classList.add('cinematic');
+    const goal=playerFacing();
+    turnOperator(goal,()=>showDialog([{who:'Radio Operator',text:warTuned?'That message is impossible. It spoke about a traveler and an old timepiece. The patchboard in the equipment store has gone dead.':'The radio has a tuning note on the desk. Find the frequency, and see if you can catch the message.'}],()=>{
+      state='warOperatorTurn';turnOperator(operatorRest,()=>enterWarExplore(false));
+    }));
+  };
+  if(operatorTarget)operatorTarget.fn=()=>talkOperator();
+  const oldNextDialog=nextDialog;
+  nextDialog=function(...args){
+    const result=oldNextDialog(...args);
+    if(warPreview.visible&&state==='dialog'&&!operatorTurn){
+      const speaking=$('speaker').textContent==='Radio Operator';
+      const goal=speaking?(hero.visible?operatorFacing(hero.position.x,hero.position.z):playerFacing()):operatorRest;
+      // Repeated operator lines retain the same facing; never move the root.
+      if(Math.abs(angleDelta(radioOperator.rotation.y,goal))>.03)turnOperator(goal,null);
+    }
+    return result;
+  };
+  const oldSetWorld=setWorld;
+  setWorld=function(which,...args){operatorTurn=null;radioOperator.rotation.y=operatorRest;return oldSetWorld(which,...args);};
+  update=function(dt,t,cinematicDt=dt){
+    releaseWarCursor();
+    if(warPreview.visible&&operatorTurn){
+      const turn=operatorTurn;turn.elapsed+=Math.min(.08,Math.max(0,cinematicDt));
+      const f=Math.min(1,turn.elapsed/.55);const k=f*f*(3-2*f);
+      radioOperator.rotation.y=turn.from+angleDelta(turn.from,turn.goal)*k;
+      if(f>=1){radioOperator.rotation.y=turn.goal;operatorTurn=null;if(turn.done)turn.done();}
+    }else if(warPreview.visible&&state==='warExplore'&&Math.abs(angleDelta(radioOperator.rotation.y,operatorRest))>.03){
+      turnOperator(operatorRest,null);
+    }
+    return oldUpdate(dt,t,cinematicDt);
+  };
+  console.info('TIME FRACTURE: stationary medieval shots, oak gate, WWII cursor and operator turn');
 })();
