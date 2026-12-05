@@ -1448,8 +1448,7 @@
   const plate=new THREE.Mesh(new THREE.PlaneGeometry(.72,.22),new THREE.MeshStandardMaterial({map:lt,roughness:.8}));
   plate.position.set(0,.101,.435);plate.rotation.x=-Math.PI/2;lid.add(plate);
   for(const g of [body,lid])g.traverse(o=>{if(o.isMesh){o.userData.action='watchCase';clickable.push(o);}});
-  const caseTarget=warTargets.find(t=>t.id==='watchCase');
-  if(caseTarget)caseTarget.fn=()=>{if(!warWired||warFragmentTaken)return;recoverWarFragment();};
+  // Keep the original interaction and its pointer-lock handling intact.
 
   // Finished research facility shell. All wall sections stop at the existing walkable route.
   const shell=mat(0x314653,.73,.25), trim=mat(0x172a36,.56,.55), alloy=mat(0x7c929c,.47,.62),
@@ -1509,6 +1508,25 @@
   futureCaption('AEON  /  ACCESS CONTROL',2.8,.43,-4.75,2.65,-6.03);
   futureCaption('TEMPORAL SYSTEMS',2.75,.42,4.72,3.7,-6.03);
   futureCaption('LAB ACCESS',2.8,.42,0,3.95,-25.58);
+  for(const side of [-1,1]){
+    const sign=futureCaption(side<0?'01 / OPTICS LAB':'02 / REACTOR CORE',2.75,.39,side*2.99,3.88,-23.5);
+    sign.rotation.y=-side*Math.PI/2;
+  }
+  // The old sign panels sat in front of empty space, now mount them inside their rooms.
+  for(const o of futurePreview.children){
+    if(!o.isMesh||Math.abs(Math.abs(o.position.x)-8.3)>.015)continue;
+    if(Math.abs(o.position.z+21.53)<.015||Math.abs(o.position.z+21.63)<.015){
+      o.position.z=-21.44+(o.position.z+21.63)*-.5;
+      if(o.geometry.type==='PlaneGeometry')o.rotation.y=Math.PI;
+    }
+  }
+  // Add wall-backed data panels to the atrium's blank left side.
+  for(const z of [-2.2,1.4]){
+    f(.10,1.45,2.8,trim,-6.43,2.48,z);
+    const screen=futureCaption(z<0?'AEON / SYSTEM STATUS':'TEMPORAL NETWORK',2.52,1.12,-6.35,2.48,z);
+    screen.rotation.y=Math.PI/2;
+    f(.08,.055,2.55,cyan,-6.34,1.76,z);
+  }
   // ECHO's pedestal receives a grounded enclosed instrument chassis; retain all controls.
   f(2.10,.72,1.20,trim,2.55,.56,-2.5);
   f(1.95,.52,.035,panel,2.55,.60,-1.88);
