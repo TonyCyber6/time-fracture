@@ -1845,7 +1845,7 @@
 })();
 
 
-// V15 — readable final fragment reveal and complete procedural game soundscape.
+// V16 — adjustable master volume, era-specific original music, and measured footstep cadence.
 (function phaseRevealAndSoundV15(){
   window.tfPhaseRevealActive=false;
   const center=new THREE.Vector3(7.6,0,-27.3);
@@ -1884,7 +1884,12 @@
 
   // All sounds share the existing Sound toggle and browser-unlocked AudioContext.
   // Filtered noise, resonant layers and envelopes are synthesized, not fetched.
-  let ctx=null,bus=null,compressor=null,noise=null,layers=null,area='',stepDistance=0,lastPos=null,lastHero=null,progress=null,nextDetail=0,lastInput=0,lastUI=0,lastMode='',lastPortal=0;
+  let ctx=null,bus=null,compressor=null,master=null,musicBus=null,noise=null,layers=null,area='',stepDistance=0,lastStep=0,lastMotion=0,lastPos=null,lastHero=null,progress=null,nextDetail=0,lastInput=0,lastUI=0,lastMode='',lastPortal=0;
+  let volume=ch1AudioEnabled?100:0;
+  try{const stored=localStorage.getItem('timefracture_volume');if(stored!==null&&Number.isFinite(Number(stored)))volume=Math.round(Math.min(100,Math.max(0,Number(stored))));}catch(e){}
+  ch1AudioEnabled=volume>0;
+  let legacyAmbientOn=false,musicEra='',musicIndex=0,nextMusic=0;
+  const musicVoices=new Set();
   const explorations=new Set(['explore','bedroomExplore','homeExplore','medievalExplore','warExplore','futureExplore']);
   const puzzles=new Set(['puzzle','medievalPuzzle','warRadio','warPatch','futureOptics','futureSync']);
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -1895,7 +1900,9 @@
     try{
       ctx=ch1InitAudio();if(!ctx)return false;
       compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-13;compressor.knee.value=18;compressor.ratio.value=5;compressor.attack.value=.004;compressor.release.value=.22;
-      bus=ctx.createGain();bus.gain.value=.88;bus.connect(compressor);compressor.connect(ctx.destination);
+      bus=ctx.createGain();bus.gain.value=.88;bus.connect(compressor);
+      master=ctx.createGain();master.gain.value=document.hidden?0:volume/100;compressor.connect(master);master.connect(ctx.destination);
+      musicBus=ctx.createGain();musicBus.gain.value=0;musicBus.connect(bus);
       noise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*4),ctx.sampleRate);
       const a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
       function bed(type,f,q){
@@ -1911,11 +1918,30 @@
   function unlock(){if(ch1AudioEnabled){ch1InitAudio();init();}}
   window.addEventListener('pointerdown',unlock,{capture:true,passive:true});
   window.addEventListener('keydown',unlock,{capture:true});
-  const originalSoundToggle=ch1AudioBtn.onclick;
-  ch1AudioBtn.title='Toggle all game ambience, footsteps and sound effects';
-  ch1AudioBtn.onclick=function(){originalSoundToggle();if(ch1AudioEnabled)unlock();if(bus&&ctx)bus.gain.setTargetAtTime(ch1AudioEnabled?.88:0,ctx.currentTime,.035);};
-  const oldTone=ch1Tone;
-  ch1Tone=function(f,d,v,kind,slide,delay){return oldTone(f,d,Math.min(.14,(v===undefined?.02:v)*2.5),kind,slide,delay);};
+  // Keep the original UI position but replace binary sound control with a persistent master slider.
+  const volumeControl=document.createElement('label');
+  volumeControl.id='tfVolumeControl';
+  volumeControl.style.cssText='display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:9px;background:#10242cf0;border:1px solid #95bac277;color:#e3eff1;font:12px Arial,sans-serif;pointer-events:auto;white-space:nowrap';
+  const volumeText=document.createElement('span');volumeText.textContent='Volume';
+  const volumeSlider=document.createElement('input');volumeSlider.type='range';volumeSlider.min='0';volumeSlider.max='100';volumeSlider.step='1';volumeSlider.value=String(volume);volumeSlider.setAttribute('aria-label','Master volume');volumeSlider.style.cssText='width:clamp(64px,10vw,118px);margin:0;accent-color:#82d6de;cursor:pointer;touch-action:none';
+  const volumeReadout=document.createElement('span');volumeReadout.style.cssText='min-width:32px;text-align:right;font-variant-numeric:tabular-nums';
+  volumeControl.append(volumeText,volumeSlider,volumeReadout);ch1AudioBtn.replaceWith(volumeControl);
+  function applyVolume(){
+    volumeReadout.textContent=volume+'%';volumeSlider.setAttribute('aria-valuetext',volume+' percent');
+    if(master&&ctx)master.gain.setTargetAtTime(document.hidden?0:volume/100,ctx.currentTime,.055);
+    if(ch1AmbientGain&&ch1Audio)ch1AmbientGain.gain.setTargetAtTime(legacyAmbientOn&&!document.hidden?.008*volume/100:0,ch1Audio.currentTime,.15);
+  }
+  volumeSlider.addEventListener('input',()=>{
+    volume=Number(volumeSlider.value);ch1AudioEnabled=volume>0;
+    try{localStorage.setItem('timefracture_volume',String(volume));localStorage.setItem('timefracture_sound_off',volume===0?'true':'false');}catch(e){}
+    if(ch1AudioEnabled)unlock();applyVolume();
+  });
+  volumeSlider.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(e.key))e.stopPropagation();});
+  document.addEventListener('visibilitychange',applyVolume);
+  applyVolume();
+  // Route legacy watch, latch and travel cues through the same controlled sound bus.
+  ch1Ambient=function(on){legacyAmbientOn=!!on;applyVolume();};
+  ch1Tone=function(f=0,d=.1,v=.02,kind='triangle',slide=0,delay=0){return tone(f,d,Math.min(.14,v*2.5),kind,Math.max(12,f+slide),delay);};
   function tone(f,d,v,type='sine',end=f,delay=0){
     if(!ch1AudioEnabled||!init())return;
     const t=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;
@@ -1971,13 +1997,14 @@
     const near=(x,z,r)=>clamp(1-Math.hypot(pos.x-x,pos.z-z)/r,0,1);
     const a=layers;let air=0,texture=0,machine=0,radio=0,bass=0,motor=0,af=400,tf=1500,mf=300,bf=55,of=110;
     if(era==='home'){air=.10;af=370;bass=.044;motor=.022;bf=58;of=116;texture=.028;tf=2100;}
-    if(era==='cave'){air=.28;af=500+80*Math.sin(t*.4);texture=.055+near(-6,0,9)*.24;tf=1700;machine=.04;mf=180;bass=.025;bf=43;}
-    if(era==='medieval'){air=.20;af=460;texture=.10;tf=1550;bass=.025;bf=51;machine=.045;mf=290;}
+    if(era==='cave'){air=.15;af=500+80*Math.sin(t*.4);texture=.028+near(-6,0,9)*.17;tf=1700;machine=0;bass=.012;bf=43;}
+    if(era==='medieval'){air=.075;af=390;texture=.035;tf=1550;bass=.008;bf=51;machine=0;}
     if(era==='war'){air=.19;af=320;texture=.065;tf=1100;bass=.075;bf=48;motor=.045;of=96;machine=.14;mf=240;radio=state==='warRadio'?.30*(1-warSignalStrength()/115):near(-3.55,-3.75,7)*.13;}
-    if(era==='future'){air=.17;af=710;texture=.06;tf=2300;bass=.095;bf=61;motor=.062;of=122;machine=.055+near(8.3,-30.7,10)*.22+near(-8.5,-30.6,7)*.09;mf=420; if(state==='futureSync')motor=.10;}
+    if(era==='future'){air=.065;af=710;texture=.025;tf=2300;bass=.025;bf=61;motor=.028;of=122;machine=.035+near(8.3,-30.7,10)*.16+near(-8.5,-30.6,7)*.06;mf=420; if(state==='futureSync')motor=.085;}
     if(era==='void'){air=.13;af=190;bass=.09;bf=37;motor=.018;of=73;}
     level(a.air,air*scale);level(a.texture,texture*scale);level(a.machine,machine*scale);level(a.radio,radio*scale);level(a.bass,bass*scale);level(a.motor,motor*scale);
     filter(a.air,af);filter(a.texture,tf);filter(a.machine,mf);a.bass.osc.frequency.setTargetAtTime(bf,ctx.currentTime,.35);a.motor.osc.frequency.setTargetAtTime(of,ctx.currentTime,.35);
+    updateMusic(era,active&&state!=='paused'&&!document.hidden);
     if(!active||state==='paused'||document.hidden||t<nextDetail)return;
     nextDetail=t+rand(.8,2.3);
     if(era==='cave'){if(near(-6,0,9)>.2){burst(.075,.14*near(-6,0,9),rand(900,2600),.9,0,500);if(Math.random()<.5)burst(.045,.08,2800,1,.10,1100);}else if(Math.random()<.4){tone(rand(900,1600),.16,.035,'sine',rand(1600,2200));}}
@@ -1985,6 +2012,58 @@
     if(era==='war'&&Math.random()<.55){burst(.75,.25,155,.65,0,75);tone(52,.7,.13,'sine',30);burst(.44,.09,560,.8,.25,170);}
     if(era==='future'&&Math.random()<.65){tone(rand(460,760),.13,.055,'sine',rand(620,920));burst(.16,.10,1800,1,0,600);}
     if(era==='home'&&Math.random()<.3)tone(115,.5,.035,'sine',109);
+  }
+  // Original generative scores: pentatonic hide-drum/flute, modal lute, and synth arpeggios.
+  // War has no musical score: its radio, machinery and distant explosions remain environmental.
+  const hz=n=>440*Math.pow(2,(n-69)/12);
+  function musicNote(midi,duration,volume,type='sine',attack=.025,delay=0,down=0){
+    if(!ctx||!musicBus||!ch1AudioEnabled)return;
+    const t=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain(),f=hz(midi);
+    o.type=type;o.frequency.setValueAtTime(f,t);
+    if(down)o.frequency.exponentialRampToValueAtTime(hz(midi-down),t+duration);
+    const a=Math.min(attack,duration*.45);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+a);
+    g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(musicBus);
+    const voice={o,g};musicVoices.add(voice);
+    o.start(t);o.stop(t+duration+.03);o.onended=()=>{musicVoices.delete(voice);o.disconnect();g.disconnect();};
+  }
+  function resetMusic(){
+    for(const v of musicVoices){try{v.g.gain.cancelScheduledValues(ctx.currentTime);v.g.gain.setTargetAtTime(.0001,ctx.currentTime,.018);v.o.stop(ctx.currentTime+.10);}catch(e){}}
+    musicIndex=0;nextMusic=ctx.currentTime+.16;
+  }
+  const caveMelody=[62,null,65,67,null,69,67,null,62,60,null,65,67,null,60,null,62,null,69,72,null,69,67,65,62,null,60,62,null,57,60,null];
+  const castleMelody=[62,65,69,67,65,64,62,null,60,64,67,65,64,62,60,null,65,69,72,70,69,67,65,null,64,67,69,65,64,62,60,62];
+  const castleBass=[50,48,53,50];
+  const futureChords=[[45,52,57,60],[41,48,53,57],[48,55,60,64],[43,50,55,59]];
+  const arp=[0,2,1,3,2,1,3,2];
+  function updateMusic(era,active){
+    const target=active&&['cave','medieval','future'].includes(era)?era:'';
+    if(target!==musicEra){resetMusic();musicEra=target;musicBus.gain.setTargetAtTime(target?1:0,ctx.currentTime,.12);}
+    if(!target||ctx.state!=='running'||ctx.currentTime<nextMusic)return;
+    const i=musicIndex++;
+    if(target==='cave'){
+      // Sparse bone-flute melody, low skin drums and woody syncopation.
+      nextMusic=ctx.currentTime+.48;
+      const n=caveMelody[i%caveMelody.length];
+      if(i%4===0){musicNote(34,.31,.23,'sine',.012,0,9);musicNote(46,.10,.06,'triangle',.008,0,6);}
+      if(i%8===3||i%8===6)musicNote(49,.12,.115,'triangle',.009,0,7);
+      if(n!==null){musicNote(n+12,.72,.105,'sine',.09);musicNote(n+24,.52,.018,'sine',.09);}
+      if(i%8===0)musicNote(38,2.65,.055,'sine',.28);
+    }else if(target==='medieval'){
+      // Dorian-style plucked lute with a repeating lower-string accompaniment.
+      nextMusic=ctx.currentTime+.37;
+      const n=castleMelody[i%castleMelody.length],b=castleBass[Math.floor(i/8)%4];
+      if(n!==null){musicNote(n,.50,.13,'triangle',.008);musicNote(n+12,.18,.038,'sine',.006);}
+      if(i%4===0||i%4===2)musicNote(b+(i%4===2?7:0),.79,.11,'triangle',.009);
+      if(i%8===0){musicNote(b,.28,.035,'sine',.015);musicNote(b+12,2.5,.025,'sine',.30);}
+    }else{
+      // Futuristic minor-key synth pads, glassy arpeggio and slow electronic pulse.
+      nextMusic=ctx.currentTime+.31;
+      const chord=futureChords[Math.floor(i/8)%4];
+      if(i%8===0){for(const n of chord)musicNote(n,2.7,.043,'triangle',.42);musicNote(chord[0]-12,2.6,.092,'sine',.24);}
+      const n=chord[arp[i%8]]+24;
+      musicNote(n,.47,.069,'sine',.012);musicNote(n,.30,.025,'triangle',.02,.13);
+      if(i%4===0)musicNote(33,.25,.12,'sine',.009,0,6);
+    }
   }
   const snapshot=()=>[hasLooked,hasCamp,metHunter,solved,haveWatch,libraryRead,librarySolved,storageRead,storageSolved,warNoteRead,warMapRead,warTuned,warWired,warFragmentTaken,futureOpticsSolved,futureReadArchives.size,futureCoreSolved];
   function interact(id){
@@ -1999,7 +2078,7 @@
   }
   window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.key.toLowerCase()==='e'&&explorations.has(state)&&nearbyAction){lastInput=performance.now();interact(nearbyAction.id);}},true);
   document.addEventListener('click',e=>{
-    const el=e.target.closest?.('button,input,canvas');if(!el||el===ch1AudioBtn)return;
+    const el=e.target.closest?.('button,input,canvas');if(!el||el===ch1AudioBtn||el.closest('#tfVolumeControl'))return;
     if(explorations.has(state)&&nearbyAction&&(el.closest('#actions')||el===renderer.domElement)&&performance.now()-lastInput>150){lastInput=performance.now();interact(nearbyAction.id);}
     else if(puzzles.has(state)&&el.id!=='futureSyncHit'&&performance.now()-lastUI>65){lastUI=performance.now();effect(state==='warPatch'||state==='puzzle'?'machine':'click');}
     else if(el.closest('#choices'))effect('click');
@@ -2011,19 +2090,25 @@
     if(window.tfPhaseRevealActive&&(!futurePreview.visible||!futureCoreSolved||state==='futureExplore'||futureEndingStarted)){window.tfPhaseRevealActive=false;lamp.intensity=0;beam.material.opacity=0;}
     if(!futureCoreSolved)lit.emissiveIntensity=.35;
     const era=world(),now=performance.now(),explore=explorations.has(state),actor=state==='film'&&hero.visible;
-    if(era!==area){if(area&&era&&started&&now-lastPortal>900){lastPortal=now;effect('portal');}area=era;stepDistance=0;lastPos=null;lastHero=null;nextDetail=t+.6;progress=null;}
+    if(era!==area){if(area&&era&&started&&now-lastPortal>900){lastPortal=now;effect('portal');}area=era;stepDistance=0;lastStep=now;lastMotion=0;lastPos=null;lastHero=null;nextDetail=t+.6;progress=null;}
     if(ch1AudioEnabled&&started&&ch1Audio)init();
-    if(ctx&&layers&&now-lastMix>90){lastMix=now;bus.gain.setTargetAtTime(ch1AudioEnabled&&!document.hidden?.88:0,ctx.currentTime,.06);mix(era,t);}
+    if(ctx&&layers&&now-lastMix>90){lastMix=now;applyVolume();mix(era,t);}
     let dist=0;
     if(explore){if(lastPos&&lastMode===state)dist=Math.hypot(player.x-lastPos.x,player.z-lastPos.z);lastPos={x:player.x,z:player.z};lastHero=null;}
     else if(actor){if(lastHero&&lastMode==='film')dist=Math.hypot(hero.position.x-lastHero.x,hero.position.z-lastHero.z);lastHero={x:hero.position.x,z:hero.position.z};lastPos=null;}
     else{lastPos=null;lastHero=null;stepDistance=0;}
-    if(dist>.003&&dist<.45){stepDistance+=dist;if(stepDistance>=.66){stepDistance%=.66;foot(era);}}else if(dist>=.45||lastMode!==state)stepDistance=0;
+    if(lastMode!==state||dist>=.45){stepDistance=0;lastStep=now;lastMotion=0;}
+    else if(dist>.002&&dist<.45){
+      if(now-lastMotion>230)stepDistance=0;
+      lastMotion=now;stepDistance+=dist;
+      const stride=explore?1.95:.78;
+      if(stepDistance>=stride&&now-lastStep>=580){stepDistance=0;lastStep=now;foot(era);}
+    }else if(now-lastMotion>230)stepDistance=0;
     lastMode=state;
     const p=snapshot();
     if(progress&&started){let kind='';for(let i=0;i<p.length;i++){if(Number(p[i])>Number(progress[i])){if([3,4,8,13,16].includes(i))kind='fragment';else if(kind!=='fragment'&&[6,11,12,14,15].includes(i))kind='success';else if(!kind)kind='click';}}if(kind)effect(kind);}
     progress=p;
     return result;
   };
-  window.TIME_FRACTURE_AUDIO_V15=()=>({area,enabled:ch1AudioEnabled,context:ctx?.state||'not started',phaseReveal:!!window.tfPhaseRevealActive});
+  window.TIME_FRACTURE_AUDIO_V15=window.TIME_FRACTURE_AUDIO_V16=()=>({area,volume,enabled:ch1AudioEnabled,score:musicEra||'environment only',context:ctx?.state||'not started',phaseReveal:!!window.tfPhaseRevealActive});
 })();
