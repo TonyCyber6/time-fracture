@@ -970,6 +970,7 @@
   const oldNav=castleNav;
   castleNav=function(p){
     if(!oldNav(p))return false;
+    if(Math.abs(p.x)<1.56&&p.z<-23.65&&p.z>-24.5)return false;
     if(Math.abs(Math.abs(p.x)-3.6)<.48&&!(p.z>-23.87&&p.z<-22.82))return false;
     if(Math.abs(p.z+7.1)<.42&&Math.abs(p.x)>1.35&&p.z>-7.52)return false;
     // Do not allow the player through the new pedestal or the original columns.
@@ -1059,20 +1060,21 @@
   const operatorTarget=warTargets.find(t=>t.id==='radioOperator');
   const playerFacing=()=>Math.atan2(player.x-radioOperator.position.x,player.z-radioOperator.position.z);
   const operatorFacing=(x,z)=>Math.atan2(x-radioOperator.position.x,z-radioOperator.position.z);
-  const priorWarExplore=enterWarExplore;
-  enterWarExplore=function(...args){
-    const result=priorWarExplore(...args);
+  const recaptureWarMouse=()=>{
     if(tfFpsDesktop&&!tfFpsLocked()&&tfFpsCanvas.requestPointerLock&&navigator.userActivation?.isActive){
       try{const pending=tfFpsCanvas.requestPointerLock();if(pending?.catch)pending.catch(()=>{});}catch(e){}
     }
-    return result;
+  };
+  const priorWarExplore=enterWarExplore;
+  enterWarExplore=function(...args){
+    const result=priorWarExplore(...args);recaptureWarMouse();return result;
   };
   talkOperator=function(){
     if(state!=='warExplore')return;
     state='warOperatorTurn';nearbyId='';$('actions').innerHTML='';document.body.classList.add('cinematic');
     const goal=playerFacing();
     turnOperator(goal,()=>showDialog([{who:'Radio Operator',text:warTuned?'That message is impossible. It spoke about a traveler and an old timepiece. The patchboard in the equipment store has gone dead.':'The radio has a tuning note on the desk. Find the frequency, and see if you can catch the message.'}],()=>{
-      state='warOperatorTurn';turnOperator(operatorRest,()=>enterWarExplore(false));
+      state='warOperatorTurn';recaptureWarMouse();turnOperator(operatorRest,()=>enterWarExplore(false));
     }));
   };
   if(operatorTarget)operatorTarget.fn=()=>talkOperator();
