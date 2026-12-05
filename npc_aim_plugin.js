@@ -1845,7 +1845,7 @@
 })();
 
 
-// V16 — adjustable master volume, era-specific original music, and measured footstep cadence.
+// V17 — remove surf-like ambient beds; keep distinct era music and discrete environmental cues.
 (function phaseRevealAndSoundV15(){
   window.tfPhaseRevealActive=false;
   const center=new THREE.Vector3(7.6,0,-27.3);
@@ -1996,21 +1996,21 @@
     const pos=explorations.has(state)?player:camera.position;
     const near=(x,z,r)=>clamp(1-Math.hypot(pos.x-x,pos.z-z)/r,0,1);
     const a=layers;let air=0,texture=0,machine=0,radio=0,bass=0,motor=0,af=400,tf=1500,mf=300,bf=55,of=110;
-    if(era==='home'){air=.10;af=370;bass=.044;motor=.022;bf=58;of=116;texture=.028;tf=2100;}
-    if(era==='cave'){air=.15;af=500+80*Math.sin(t*.4);texture=.028+near(-6,0,9)*.17;tf=1700;machine=0;bass=.012;bf=43;}
-    if(era==='medieval'){air=.075;af=390;texture=.035;tf=1550;bass=.008;bf=51;machine=0;}
-    if(era==='war'){air=.19;af=320;texture=.065;tf=1100;bass=.075;bf=48;motor=.045;of=96;machine=.14;mf=240;radio=state==='warRadio'?.30*(1-warSignalStrength()/115):near(-3.55,-3.75,7)*.13;}
-    if(era==='future'){air=.065;af=710;texture=.025;tf=2300;bass=.025;bf=61;motor=.028;of=122;machine=.035+near(8.3,-30.7,10)*.16+near(-8.5,-30.6,7)*.06;mf=420; if(state==='futureSync')motor=.085;}
-    if(era==='void'){air=.13;af=190;bass=.09;bf=37;motor=.018;of=73;}
+    if(era==='home'){bass=.022;motor=.009;bf=58;of=116;}
+    if(era==='cave'){/* Music and individual campfire crackles only; no looping wind or water. */}
+    if(era==='medieval'){/* Lute score and sparse room sounds, no continuous noise. */}
+    if(era==='war'){bass=.024;bf=48;motor=.025;of=96;radio=state==='warRadio'?.16*clamp(1-warSignalStrength()/115,0,1):0;}
+    if(era==='future'){bass=.018;bf=61;motor=.012+near(8.3,-30.7,8)*.023;of=122;if(state==='futureSync')motor=.045;}
+    if(era==='void'){bass=.035;bf=37;motor=.008;of=73;}
     level(a.air,air*scale);level(a.texture,texture*scale);level(a.machine,machine*scale);level(a.radio,radio*scale);level(a.bass,bass*scale);level(a.motor,motor*scale);
     filter(a.air,af);filter(a.texture,tf);filter(a.machine,mf);a.bass.osc.frequency.setTargetAtTime(bf,ctx.currentTime,.35);a.motor.osc.frequency.setTargetAtTime(of,ctx.currentTime,.35);
     updateMusic(era,active&&state!=='paused'&&!document.hidden);
     if(!active||state==='paused'||document.hidden||t<nextDetail)return;
     nextDetail=t+rand(.8,2.3);
-    if(era==='cave'){if(near(-6,0,9)>.2){burst(.075,.14*near(-6,0,9),rand(900,2600),.9,0,500);if(Math.random()<.5)burst(.045,.08,2800,1,.10,1100);}else if(Math.random()<.4){tone(rand(900,1600),.16,.035,'sine',rand(1600,2200));}}
-    if(era==='medieval'&&Math.random()<.7){burst(.12,.10,1250,1,0,450);if(Math.random()<.2)tone(330,.8,.045,'sine',326);}
-    if(era==='war'&&Math.random()<.55){burst(.75,.25,155,.65,0,75);tone(52,.7,.13,'sine',30);burst(.44,.09,560,.8,.25,170);}
-    if(era==='future'&&Math.random()<.65){tone(rand(460,760),.13,.055,'sine',rand(620,920));burst(.16,.10,1800,1,0,600);}
+    if(era==='cave'){const fire=near(-6,0,6);if(fire>.10){burst(.035,.13*fire,rand(2200,4400),1.8,0,900);if(Math.random()<.6)burst(.025,.07*fire,rand(1600,3800),1.5,.10,1100);}else if(near(0,13,5)>.15&&Math.random()<.35){tone(rand(1350,1700),.12,.025,'sine',rand(1900,2400));}}
+    if(era==='medieval'&&Math.random()<.30){tone(220,.13,.025,'triangle',195);tone(331,.40,.018,'sine',329,.08);}
+    if(era==='war'&&Math.random()<.36){burst(.23,.31,210,1.3,0,95);tone(66,.48,.19,'sine',32);if(Math.random()<.45){for(let k=0;k<3;k++)burst(.045,.15,1200,1.6,.18+k*.11,380);}nextDetail=t+rand(3.5,7.5);}
+    if(era==='future'&&Math.random()<.55){tone(rand(460,760),.13,.055,'sine',rand(620,920));tone(880,.07,.028,'triangle',660,.16);}
     if(era==='home'&&Math.random()<.3)tone(115,.5,.035,'sine',109);
   }
   // Original generative scores: pentatonic hide-drum/flute, modal lute, and synth arpeggios.
@@ -2110,5 +2110,111 @@
     progress=p;
     return result;
   };
-  window.TIME_FRACTURE_AUDIO_V15=window.TIME_FRACTURE_AUDIO_V16=()=>({area,volume,enabled:ch1AudioEnabled,score:musicEra||'environment only',context:ctx?.state||'not started',phaseReveal:!!window.tfPhaseRevealActive});
+  window.TIME_FRACTURE_AUDIO_V15=window.TIME_FRACTURE_AUDIO_V16=window.TIME_FRACTURE_AUDIO_V17=()=>({area,volume,enabled:ch1AudioEnabled,score:musicEra||'environment only',context:ctx?.state||'not started',phaseReveal:!!window.tfPhaseRevealActive});
+})();
+
+
+// V17 — continuous Stone Age shell and grounded architectural finishing.
+(function finishEnvironmentV17(){
+  const roofGroup=new THREE.Group();roofGroup.name='Continuous limestone cavern';caveWorld.add(roofGroup);
+  const roofHeight=(x,z)=>{
+    const r=Math.min(1,Math.hypot(x,z)/19.3);
+    return 6.30+2.15*(1-r*r)+.36*Math.sin(x*.58+z*.26)+.23*Math.cos(z*.91-x*.22)+.14*Math.sin(x*1.7-z*1.1);
+  };
+  const texture=paintedTexture('stone','#928271','#39332a',512);
+  texture.repeat.set(9,9);
+  const roofMat=new THREE.MeshStandardMaterial({color:0xa69580,map:texture,bumpMap:texture,bumpScale:.21,roughness:.98,vertexColors:true,emissive:0x554437,emissiveIntensity:.19,side:THREE.DoubleSide});
+  const geo=new THREE.PlaneGeometry(40,40,64,64);geo.rotateX(Math.PI/2);
+  const positions=geo.attributes.position,colors=[];
+  for(let i=0;i<positions.count;i++){
+    const x=positions.getX(i),z=positions.getZ(i);
+    positions.setY(i,roofHeight(x,z));
+    const shade=.81+.12*Math.sin(x*.91+z*.37)*Math.cos(z*.72)+.055*Math.sin(x*3.3+z*1.7);
+    colors.push(shade,shade*.96,shade*.89);
+  }
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+  const roof=new THREE.Mesh(geo,roofMat);roof.name='Irregular continuous cave ceiling';roof.receiveShadow=true;roof.castShadow=false;roofGroup.add(roof);
+  const wallTexture=texture.clone();wallTexture.repeat.set(16,3);wallTexture.needsUpdate=true;
+  const wallMat=new THREE.MeshStandardMaterial({color:0x887666,map:wallTexture,bumpMap:wallTexture,bumpScale:.17,roughness:1,side:THREE.BackSide,emissive:0x32291f,emissiveIntensity:.16});
+  const wallGeo=new THREE.CylinderGeometry(19.2,19.7,9.5,96,10,true);
+  const wp=wallGeo.attributes.position;
+  for(let i=0;i<wp.count;i++){
+    const x=wp.getX(i),y=wp.getY(i),z=wp.getZ(i),a=Math.atan2(z,x),r=1+.022*Math.sin(a*11+y*.7)+.014*Math.cos(a*19-y);
+    wp.setXYZ(i,x*r,y,z*r);
+  }
+  wallGeo.computeVertexNormals();
+  const wall=new THREE.Mesh(wallGeo,wallMat);wall.position.y=3.65;wall.receiveShadow=true;roofGroup.add(wall);
+  // Connect the existing stalactites to their roof with irregular tapered stone masses.
+  const oldSpikes=caveSet.filter(o=>o.isMesh&&o.geometry?.type==='ConeGeometry'&&Math.abs(o.position.y-5.2)<.025);
+  for(const spike of oldSpikes){
+    const {x,z}=spike.position,top=5.2+spike.geometry.parameters.height/2;
+    const h=roofHeight(x,z)-top+.30;
+    if(h>.16){
+      const mass=caveStone(x,top+h*.43,z,.52+h*.12,h*.58,.48+h*.10,0,x*.2);
+      mass.castShadow=false;
+    }
+  }
+  // Broad, irregular rock ribs keep the ceiling from reading as a smooth flat plane.
+  for(let i=0;i<13;i++){
+    const a=i*2.39996,r=2.2+(i%5)*2.0,x=Math.cos(a)*r,z=Math.sin(a)*r;
+    const m=caveStone(x,roofHeight(x,z)-.13,z,1.25+(i%3)*.42,.55+(i%3)*.18,.86+(i%4)*.23,i%3,a);
+    m.castShadow=false;
+  }
+  for(const [x,z,color,intensity] of [[-5.2,0,0xffbf82,21],[3.5,4,0xc8d9e5,14],[2,-9.3,0xd4bfa1,12]]){
+    const l=new THREE.PointLight(color,intensity,15,2);l.position.set(x,4.7,z);roofGroup.add(l);
+  }
+  // Close the open-looking support rack with lashings and diagonal braces.
+  const cord=material(0x99815f,.97);
+  for(const x of [-10.1,-8.3]){
+    caveBeam(new THREE.Vector3(x,.12,-2.2),new THREE.Vector3(x,1.97,-1.1),.047,campWood);
+    for(const z of [-2.2,-1.1])for(let k=0;k<3;k++){
+      const binding=caveMesh(new THREE.TorusGeometry(.115,.012,6,12),cord,x,1.93+k*.045,z);
+      binding.rotation.x=Math.PI/2;
+    }
+  }
+  // Replace solid clay cylinders with hollow, irregular pottery; each sits on the shelf.
+  for(let i=0;i<5;i++){
+    const x=-9.85+i*.33;
+    const old=caveWorld.children.find(o=>o.isMesh&&o.geometry?.type==='CylinderGeometry'&&Math.abs(o.position.x-x)<.01&&Math.abs(o.position.y-1.24)<.01&&Math.abs(o.position.z+1.56)<.01);
+    if(old)caveWorld.remove(old);
+    const profile=[[.105,0],[.152,.027],[.156,.095],[.141,.20],[.108,.266],[.128,.278],[.131,.297],[.105,.302],[.082,.269],[.100,.18],[.118,.087],[.096,.034],[0,.034]].map(p=>new THREE.Vector2(...p));
+    const clay=surface(material(i%2?0x97714d:0xaa8055),'stone','#ad8b64','#75563c');
+    const pot=caveMesh(new THREE.LatheGeometry(profile,22),clay,x,1.10,-1.56);
+    pot.rotation.y=i*1.43;
+    const rim=caveMesh(new THREE.TorusGeometry(.115,.012,6,22),clay,x,1.395,-1.56);rim.rotation.x=Math.PI/2;
+  }
+  // Tie overhead roots to the new continuous rock shell.
+  for(let i=0;i<21;i++){
+    const a=i*2.33,r=10.4+(i%3),x=Math.cos(a)*r,z=Math.sin(a)*r,y=roofHeight(x,z);
+    if(y>6.48)caveBeam(new THREE.Vector3(x,y+.07,z),new THREE.Vector3(x,6.41,z),.048,rootMat);
+  }
+  // Medieval timber-to-masonry connections: fitted corbels under existing beams.
+  for(const [cx,cz,sx,sz] of [[0,0,13.8,14.2],[0,-15.5,7.2,17.4],[-9,-27.7,12,13.5],[9,-27.7,12,13.5]]){
+    for(let z=cz-sz/2+1.4;z<cz+sz/2;z+=3.4){
+      for(const side of [-1,1]){
+        const x=cx+side*(sx/2-.39);
+        mBox(.36,.32,.51,castleDark,x,5.33,z);
+        mBox(.23,.16,.39,castleWood,x-side*.10,5.10,z);
+      }
+    }
+  }
+  // Bunker utility conduits are mounted to the corridor wall, not floating in the hall.
+  for(const side of [-1,1]){
+    const x=side*2.58;
+    const pipe=wCylinder(.047,.047,13.65,warSteel,x,5.04,-13.4);pipe.rotation.x=Math.PI/2;
+    for(let z=-7.1;z>-20;z-=2.25){
+      wBox(.22,.14,.075,warSteel,side*2.66,5.04,z);
+      const clamp=wCylinder(.068,.068,.055,warBrass,x,5.04,z);clamp.rotation.x=Math.PI/2;
+    }
+  }
+  // Recessed future facility air returns mounted flush to the existing ceiling.
+  const frameMat=new THREE.MeshStandardMaterial({color:0x526975,metalness:.62,roughness:.48});
+  const recessMat=new THREE.MeshStandardMaterial({color:0x18272f,metalness:.38,roughness:.77});
+  for(const [x,z] of [[-4.85,0],[4.85,0],[-11.8,-28.5],[11.8,-28.5]]){
+    futureMesh(1.10,.105,.76,frameMat,x,5.64,z);
+    futureMesh(.94,.035,.60,recessMat,x,5.57,z);
+    for(let i=0;i<6;i++)futureMesh(.88,.035,.025,frameMat,x,5.545,z-.25+i*.10);
+  }
+  window.TIME_FRACTURE_ENVIRONMENT_V17={ceiling:true,continuousNoise:false,eraDetails:true};
+  console.info('TIME FRACTURE V17: finished cave shell, grounded era details, no shared noise beds');
 })();
