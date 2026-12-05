@@ -1557,3 +1557,289 @@
   };
   window.TIME_FRACTURE_CASE_AEON=()=>({case:body.name,lid:lid.name,facilityFinished:true});
 })();
+
+
+// AEON v14 — accessible puzzle UI, correctly oriented archive hardware, finished interiors.
+(function aeonFacilityV14(){
+  // Release the pointer for every actual puzzle panel, including future puzzles.
+  const puzzleIds=['puzzle','medievalPuzzle','warRadioPuzzle','warPatchPuzzle','futureOpticsPuzzle','futureSyncPuzzle'];
+  const puzzleStates=new Set(['puzzle','medievalPuzzle','warRadio','warPatch','futureOptics','futureSync']);
+  const modalOpen=()=>puzzleStates.has(state)||puzzleIds.some(id=>{
+    const el=document.getElementById(id);
+    return el&&!el.classList.contains('hidden')&&getComputedStyle(el).display!=='none';
+  });
+  const cursorStyle=document.createElement('style');
+  cursorStyle.textContent='body.tfPuzzleCursor,body.tfPuzzleCursor canvas{cursor:default!important}body.tfPuzzleCursor button,body.tfPuzzleCursor input,body.tfPuzzleCursor #futureMirrorCanvas{cursor:pointer!important}body.tfPuzzleCursor #tfFpsDot{opacity:0!important}';
+  document.head.appendChild(cursorStyle);
+  let releasing=false;
+  function syncCursor(){
+    const open=modalOpen();
+    document.body.classList.toggle('tfPuzzleCursor',open);
+    if(open){
+      drag=false;
+      if(document.pointerLockElement&&!releasing&&document.exitPointerLock){
+        releasing=true;try{document.exitPointerLock();}catch(e){releasing=false;}
+      }
+    }else releasing=false;
+  }
+  document.addEventListener('pointerlockchange',()=>{releasing=false;syncCursor();});
+  const cursorObserver=new MutationObserver(syncCursor);
+  for(const id of puzzleIds){const el=document.getElementById(id);if(el)cursorObserver.observe(el,{attributes:true,attributeFilter:['class']});}
+  for(const t of futureTargets){
+    if(t.id!=='optics'&&t.id!=='synchronizer')continue;
+    const fn=t.fn;t.fn=function(...args){const result=fn(...args);syncCursor();return result;};
+  }
+  const previousExplore=enterFutureExplore;
+  enterFutureExplore=function(...args){
+    const result=previousExplore(...args);syncCursor();
+    if(tfFpsDesktop&&!tfFpsLocked()&&navigator.userActivation?.isActive){
+      try{const p=tfFpsCanvas.requestPointerLock();if(p?.catch)p.catch(()=>{});}catch(e){}
+    }
+    return result;
+  };
+  const previousUpdate=update;
+  update=function(dt,t,cinematicDt=dt){const result=previousUpdate(dt,t,cinematicDt);syncCursor();return result;};
+  syncCursor();
+
+  const metal=(color,roughness=.5,metalness=.45)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+  const ivory=metal(0x9caeb6,.48,.45), graphite=metal(0x192a34,.48,.62), silver=metal(0x687e88,.42,.7),
+        slate=metal(0x3b515e,.62,.4), black=metal(0x0b151d,.7,.2),
+        light=new THREE.MeshBasicMaterial({color:0x6bdfdf}), amber=new THREE.MeshBasicMaterial({color:0xe9b568});
+  const original=futurePreview.children.slice();
+  const near=(a,b,e=.025)=>Math.abs(a-b)<e;
+  const box=(w,h,d,m,x,y,z,parent=futurePreview)=>{
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+    o.position.set(x,y,z);o.castShadow=false;o.receiveShadow=true;parent.add(o);return o;
+  };
+  const ring=(r,t,m,x,y,z,parent=futurePreview)=>{
+    const o=new THREE.Mesh(new THREE.TorusGeometry(r,t,8,32),m);o.position.set(x,y,z);parent.add(o);return o;
+  };
+  function panelTexture(w,h,paint){
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    paint(c.getContext('2d'),w,h);
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+  }
+  function face(w,h,texture,x,y,z,rot=0,parent=futurePreview){
+    const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:texture}));
+    o.position.set(x,y,z);o.rotation.y=rot;parent.add(o);return o;
+  }
+  function label(text,sub){
+    return panelTexture(768,160,(c,w,h)=>{
+      c.fillStyle='#101f29';c.fillRect(0,0,w,h);
+      c.fillStyle='#6ad9db';c.fillRect(0,0,12,h);c.fillRect(20,h-6,w-40,2);
+      c.font='bold 42px Arial';c.fillStyle='#e0f4f5';c.fillText(text,35,65);
+      c.font='24px monospace';c.fillStyle='#8fb8c1';c.fillText(sub,36,113);
+    });
+  }
+  // North wall of optics lab is at z=-21.25. Walkable space is on its negative-z side.
+  // Hide the old backward-facing signs, screens and disconnected legs.
+  for(let i=0;i<3;i++){
+    const x=-11.05+i*2.57;
+    for(const o of original){
+      if(!o.isMesh||!near(o.position.x,x))continue;
+      const p=o.position;
+      if(p.y<3.6&&p.y>.1&&p.z>-22.62&&p.z<-21.68)o.visible=false;
+    }
+    futureArchives[i].visible=false;
+  }
+  const archivePanels=[];
+  const names=['CAVE ERA','KINGDOM ERA','YEAR 1944'];
+  function archiveImage(i,powered,read){
+    return panelTexture(768,512,(c,w,h)=>{
+      const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#102c3a');g.addColorStop(1,'#07121e');
+      c.fillStyle=g;c.fillRect(0,0,w,h);
+      c.strokeStyle='#284856';c.lineWidth=1;
+      for(let x=24;x<w;x+=32){c.beginPath();c.moveTo(x,96);c.lineTo(x,h-36);c.stroke();}
+      for(let y=96;y<h-32;y+=32){c.beginPath();c.moveTo(24,y);c.lineTo(w-24,y);c.stroke();}
+      c.fillStyle='#173b4b';c.fillRect(0,0,w,86);c.fillStyle='#d6f4f2';c.font='bold 30px monospace';c.fillText('AEON // ARCHIVE 00'+(i+1),24,38);
+      c.font='19px monospace';c.fillStyle=powered?'#77e0b9':'#e7b475';c.fillText(powered?(read?'RECORD REVIEWED':'RECORD AVAILABLE'):'OPTICAL LINK OFFLINE',25,68);
+      c.strokeStyle=powered?'#65c9d4':'#426170';c.lineWidth=3;
+      c.strokeRect(30,112,440,318);c.strokeRect(490,112,248,318);
+      c.save();c.translate(250,270);
+      for(let r=50;r<145;r+=29){c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();}
+      c.beginPath();c.moveTo(-135,0);c.lineTo(135,0);c.moveTo(0,-135);c.lineTo(0,135);c.stroke();
+      c.lineWidth=5;c.strokeStyle=powered?'#b7f4ed':'#577884';
+      if(i===0){for(let k=0;k<5;k++){c.beginPath();c.moveTo(-100+k*38,35);c.lineTo(-78+k*38,-35);c.lineTo(-58+k*38,35);c.stroke();}}
+      if(i===1){c.strokeRect(-62,-88,124,176);for(let k=0;k<5;k++){c.beginPath();c.moveTo(-40,-60+k*28);c.lineTo(40,-60+k*28);c.stroke();}}
+      if(i===2){c.strokeRect(-100,-50,200,100);for(let k=0;k<4;k++){c.beginPath();c.moveTo(-85,-30+k*20);c.lineTo(20,-30+k*20);c.stroke();}c.beginPath();c.arc(61,0,25,0,Math.PI*2);c.stroke();}
+      c.restore();c.font='21px monospace';c.fillStyle='#b5e1e4';c.fillText(powered?names[i]:'NO SIGNAL',507,148);
+      for(let k=0;k<7;k++){c.fillStyle='#274955';c.fillRect(510,176+k*30,195,7);c.fillStyle=powered?'#70bfca':'#3b606b';c.fillRect(510,176+k*30,45+(k*37+i*19)%143,7);}
+      c.font='17px monospace';c.fillStyle='#a2bfc7';c.fillText('TEMPORAL MEMORY NODE / '+(i+1),30,470);
+    });
+  }
+  for(let i=0;i<3;i++){
+    const x=-11.05+i*2.57,g=new THREE.Group();g.name='Archive terminal '+(i+1);g.position.set(x,0,-22.38);futurePreview.add(g);
+    const b=(w,h,d,m,a,y,z)=>box(w,h,d,m,a,y,z,g);
+    b(1.93,.12,.94,graphite,0,.06,-.24);b(1.64,.95,.57,ivory,0,.56,-.18);
+    b(1.48,.74,.06,graphite,0,.57,-.49);
+    for(let k=0;k<7;k++)b(1.19,.027,.035,slate,0,.32+k*.07,-.53);
+    b(1.82,.15,.96,silver,0,1.08,-.26);
+    b(1.67,.06,.66,graphite,0,1.185,-.39);
+    const keys=b(1.24,.025,.42,black,0,1.23,-.39);
+    for(let k=0;k<8;k++)b(.105,.018,.075,slate,-.50+k*.142,1.252,-.40);
+    b(.16,.018,.095,light,.63,1.25,-.4);
+    // Monitor cabinet attaches to the wall via two sturdy rear struts.
+    for(const s of [-1,1])b(.15,2.42,.22,silver,s*.70,1.75,.28);
+    b(1.94,1.42,.23,ivory,0,2.42,.07);
+    b(1.80,1.29,.07,graphite,0,2.42,-.073);
+    const screen=face(1.68,1.12,archiveImage(i,false,false),0,2.42,-.12,Math.PI,g);
+    archivePanels.push(screen);
+    const tag=face(1.80,.35,label('ARCHIVE / 00'+(i+1),'TEMPORAL RECORDS'),0,3.35,-.10,Math.PI,g);
+    b(1.92,.43,.20,graphite,0,3.35,.025);
+    b(1.73,.045,.06,light,0,1.66,-.13);
+    for(const o of [screen,keys]){o.userData.action='archive'+i;clickable.push(o);}
+  }
+  let lastArchiveState='';
+  function refreshArchives(){
+    const key=String(futureOpticsSolved)+':'+[...futureReadArchives].sort().join(',');
+    if(key===lastArchiveState)return;lastArchiveState=key;
+    archivePanels.forEach((o,i)=>{o.material.map.dispose();o.material.map=archiveImage(i,futureOpticsSolved,futureReadArchives.has(i));o.material.needsUpdate=true;});
+  }
+  const oldStatus=futureStatus;
+  futureStatus=function(...args){const r=oldStatus(...args);refreshArchives();return r;};
+  const oldSolve=solveFutureOptics;
+  solveFutureOptics=function(...args){const r=oldSolve(...args);refreshArchives();return r;};
+  // Existing archive cutscene was filmed from behind the newly enclosed north wall.
+  // Keep the exact narrative, but place both shots inside the optics laboratory.
+  inspectFutureArchive=function(i){
+    futureReadArchives.add(i);futureStatus();const x=-11.05+i*2.57;
+    film([pose(x+1.25,2.35,-25.6,x,2.42,-22.38),pose(x,2.25,-25.15,x,2.42,-22.38)],2.6,
+      ()=>showDialog(futureArchiveLines[i],()=>{
+        enterFutureExplore(false);
+        if(futureReadArchives.size===3&&!futureCoreEnabled&&!futureCoreSolved){
+          futureCoreEnabled=true;
+          showDialog([
+            {who:'ECHO',text:'All three records recovered. The watch is not merely broken; it is linked to the AEON phase reactor.'},
+            {who:'ECHO',text:'The final step is to synchronize three pulses in the eastern core. Then the watch can return you to your point of origin.'},
+            {who:'Protagonist',text:'My bedroom... I can finally go back.'}
+          ],()=>enterFutureExplore(false));
+        }
+      }));
+  };
+  for(let i=0;i<3;i++){
+    const t=futureTargets.find(t=>t.id==='archive'+i);
+    if(t)t.fn=()=>inspectFutureArchive(i);
+  }
+
+  // Replace the unfinished thin support strips with full-height structural wall pilasters.
+  for(const o of original){
+    if(!o.isMesh||o.geometry.type!=='BoxGeometry')continue;
+    const p=o.position,g=o.geometry.parameters;
+    if(near(g.width,.09)&&near(g.height,4.4)&&near(g.depth,.16))o.visible=false;
+    if(near(g.width,.045)&&near(g.height,3.9)&&near(g.depth,.035))o.visible=false;
+    // Remove the detached hangers on both old laboratory signs.
+    if(near(g.width,.10)&&near(g.height,.70)&&near(p.z,-21.63))o.visible=false;
+  }
+  for(const s of [-1,1]){
+    for(const z of [-4.9,-1.6,1.7,4.9]){
+      box(.27,5.67,.32,ivory,s*6.40,2.835,z);
+      box(.13,.15,.58,graphite,s*6.35,.075,z);
+      box(.13,.15,.58,graphite,s*6.35,5.58,z);
+    }
+    for(const z of [-9.0,-12.6,-16.2,-19.8]){
+      box(.20,5.67,.24,ivory,s*2.70,2.835,z);
+      box(.035,3.40,.08,light,s*2.585,2.7,z);
+    }
+    for(const z of [-23.0,-26.9,-30.5,-33.8]){
+      box(.25,5.67,.30,ivory,s*13.72,2.835,z);
+      if(z<-26)box(.22,5.67,.30,ivory,s*3.39,2.835,z);
+    }
+  }
+  // Move the atrium header to a continuous overhead bulkhead rather than thin floating struts.
+  for(const o of original){
+    if(!o.isMesh)continue;
+    const p=o.position;
+    if(near(p.z,-6.23)&&((near(p.y,3.73)&&near(p.x,0))||near(p.y,4.65)))o.visible=false;
+    if(near(p.z,-6.14)&&near(p.y,3.75)&&near(p.x,0))o.visible=false;
+    if(near(Math.abs(p.x),8.3)&&p.y>4.3&&p.y<4.8&&p.z<-21.35&&p.z>-21.8)o.visible=false;
+  }
+  box(5.45,1.37,.45,graphite,0,4.99,-6.18);
+  box(5.35,.10,.48,silver,0,4.35,-6.18);
+  face(4.9,.85,label('AEON INSTITUTE','TEMPORAL RESEARCH / AUTHORIZED ACCESS'),0,4.99,-5.94);
+  box(4.90,.055,.035,light,0,4.48,-5.93);
+  for(const s of [-1,1]){
+    box(3.65,.78,.18,graphite,s*8.3,4.50,-21.49);
+    face(3.40,.62,label(s<0?'OPTICS LAB':'REACTOR CORE',s<0?'SECTOR 01 / ARCHIVES':'SECTOR 02 / PHASE SYSTEMS'),s*8.3,4.50,-21.59,Math.PI);
+    for(const x of [s*8.3-1.55,s*8.3+1.55])box(.13,.83,.14,silver,x,5.28,-21.49);
+  }
+
+  // Wall cladding, inset technical panels, conduits and floor/ceiling junctions.
+  const cladding=panelTexture(512,512,(c,w,h)=>{
+    c.fillStyle='#526773';c.fillRect(0,0,w,h);c.fillStyle='#657b86';c.fillRect(7,7,w-14,h-14);
+    c.strokeStyle='#354a56';c.lineWidth=4;c.strokeRect(15,15,w-30,h-30);
+    c.fillStyle='#526772';c.fillRect(24,24,w-48,24);c.fillRect(24,h-48,w-48,24);
+    for(const x of [28,w-28])for(const y of [28,h-28]){c.fillStyle='#263d48';c.beginPath();c.arc(x,y,6,0,Math.PI*2);c.fill();}
+    for(let y=55;y<h-55;y+=5){c.fillStyle='rgba(255,255,255,.018)';c.fillRect(24,y,w-48,1);}
+  });
+  const clad=new THREE.MeshStandardMaterial({map:cladding,roughness:.72,metalness:.32});
+  for(const s of [-1,1]){
+    for(const z of [-10.4,-13.9,-17.4]){
+      box(.035,2.95,2.50,clad,s*2.74,2.36,z);
+      box(.065,.10,2.56,graphite,s*2.71,.82,z);
+      box(.065,.10,2.56,graphite,s*2.71,3.89,z);
+    }
+    for(const z of [-3.2,.1,3.4])if(s<0){
+      box(.04,2.0,2.43,clad,s*6.49,3.77,z);
+    }
+    for(const x of [s*5.3,s*9.0,s*12.3]){
+      box(2.15,2.3,.035,clad,x,3.8,-34.57);
+      box(2.18,.08,.07,silver,x,2.60,-34.53);
+    }
+    box(.12,.12,12.1,graphite,s*6.43,5.53,0);
+    box(.11,.10,12.4,light,s*13.65,5.54,-28);
+  }
+  // Optical bench: instrument housings, cable channels, glass surrounds and status display.
+  for(const x of [-10.10,-9.05,-8.0,-6.95]){
+    box(.65,.20,.67,graphite,x,1.24,-30.62);
+    box(.56,.055,.54,silver,x,1.365,-30.62);
+    box(.085,.05,.08,light,x+.21,1.40,-30.38);
+  }
+  for(const x of [-10.12,-6.88]){
+    box(.66,.80,1.15,graphite,x,.51,-30.6);
+    box(.54,.65,.045,ivory,x,.54,-29.99);
+    for(let j=0;j<5;j++)box(.40,.028,.04,black,x,.36+j*.074,-29.955);
+  }
+  const opticGraphic=panelTexture(768,256,(c,w,h)=>{
+    c.fillStyle='#0c202c';c.fillRect(0,0,w,h);c.strokeStyle='#64d4d5';c.lineWidth=3;c.strokeRect(10,10,w-20,h-20);
+    c.fillStyle='#d5f4ef';c.font='bold 37px monospace';c.fillText('PHOTON ROUTER',30,58);
+    c.font='20px monospace';c.fillStyle='#8dc2cc';c.fillText('OPTICAL NETWORK / MANUAL CONTROL',30,91);
+    for(let i=0;i<8;i++){c.fillStyle='#234a58';c.fillRect(30+i*88,132,68,78);c.strokeRect(30+i*88,132,68,78);}
+    c.beginPath();c.moveTo(45,171);c.lineTo(340,171);c.lineTo(340,146);c.lineTo(670,146);c.stroke();
+  });
+  box(3.84,.86,.15,graphite,-8.5,3.31,-34.53);
+  face(3.65,.70,opticGraphic,-8.5,3.31,-34.43);
+  // Reactor gantry: anchored machinery and cable trays, no collision in the approach.
+  for(const s of [-1,1]){
+    box(.40,5.67,.44,graphite,8.3+s*2.34,2.835,-32.40);
+    box(.29,3.2,.045,ivory,8.3+s*2.34,2.75,-32.16);
+    box(.07,2.70,.035,light,8.3+s*2.34,2.75,-32.13);
+  }
+  box(5.08,.46,.58,silver,8.3,5.43,-32.40);
+  box(4.66,.12,.16,graphite,8.3,5.16,-32.35);
+  for(const y of [.26,2.35]){
+    const o=ring(1.82,.08,silver,8.3,y,-30.7);o.rotation.x=Math.PI/2;
+  }
+  for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+    const x=8.3+Math.cos(a)*1.67,z=-30.7+Math.sin(a)*1.67;
+    const o=box(.16,2.0,.19,graphite,x,1.3,z);o.rotation.y=-a;
+  }
+  box(1.8,.56,.63,graphite,10.9,.30,-27.05);
+  box(1.75,.07,.70,silver,10.9,1.68,-27.05);
+  const syncGraphic=panelTexture(640,256,(c,w,h)=>{
+    c.fillStyle='#081c29';c.fillRect(0,0,w,h);c.fillStyle='#a6e6e3';c.font='bold 26px monospace';c.fillText('PHASE SYNCHRONIZER',24,40);
+    c.strokeStyle='#294f61';for(let y=62;y<240;y+=24){c.beginPath();c.moveTo(24,y);c.lineTo(616,y);c.stroke();}
+    c.strokeStyle='#b0a2ed';c.lineWidth=4;c.beginPath();
+    for(let x=24;x<616;x++){let y=155+45*Math.sin(x*.044)*Math.sin(x*.009);if(x===24)c.moveTo(x,y);else c.lineTo(x,y);}c.stroke();
+  });
+  face(1.63,.61,syncGraphic,10.9,1.18,-26.67);
+  // Protect the new terminal bases without narrowing the open walkable routes.
+  const oldNav=futureNav;
+  futureNav=function(p){
+    if(!oldNav(p))return false;
+    if([-11.05,-8.48,-5.91].some(x=>Math.abs(p.x-x)<1.04&&Math.abs(p.z+22.62)<.56))return false;
+    if(Math.abs(p.x-8.3)<1.82&&Math.abs(p.z+30.7)<1.82)return false;
+    return true;
+  };
+  refreshArchives();
+  window.TIME_FRACTURE_AEON_V14=()=>({archiveScreens:archivePanels.length,faces:'south / negative z',cursorFree:!document.pointerLockElement,puzzleState:state,facility:'full-height structural supports and instrument consoles'});
+})();
