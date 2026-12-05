@@ -1388,3 +1388,154 @@
   };
   window.TIME_FRACTURE_BUNKER_V12=()=>({blankRemoved:!blank||!blank.parent,receiver:radio.name,entranceClosed:true});
 })();
+
+
+// Chapter 03/04 environmental finish: field case and AEON architecture.
+(function finishCaseAndAeon(){
+  const mat=(color,roughness=.6,metalness=.35)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+  const olive=mat(0x454b37,.74,.55), edge=mat(0x222920,.65,.68), worn=mat(0x7b8066,.62,.65),
+        steel=mat(0x777b72,.42,.8), foam=mat(0x292c25,.98,.03), cloth=mat(0x555344,.97,.02);
+  function box(parent,w,h,d,m,x,y,z){
+    const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);parent.add(o);o.castShadow=true;o.receiveShadow=true;return o;
+  }
+  function cylinder(parent,r,h,m,x,y,z,axis='y'){
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,12),m);o.position.set(x,y,z);
+    if(axis==='x')o.rotation.z=Math.PI/2;if(axis==='z')o.rotation.x=Math.PI/2;
+    parent.add(o);o.castShadow=true;return o;
+  }
+  // Replace the solid cube with a hollow, steel-sided 1940s field case.
+  warCaseBase.visible=false;warCaseTop.visible=false;
+  const body=new THREE.Group();body.name='Hollow military instrument case';warCache.add(body);
+  box(body,1.35,.095,.87,olive,0,.18,0);
+  for(const s of [-1,1]){
+    box(body,.075,.49,.87,olive,s*.637,.43,0);
+    box(body,1.22,.49,.075,olive,0,.43,s*.397);
+    box(body,.09,.055,.88,worn,s*.637,.693,0);
+    box(body,1.34,.055,.08,worn,0,.693,s*.398);
+    box(body,.10,.10,.89,edge,s*.62,.16,0);
+    for(const z of [-.397,.397]){
+      box(body,.13,.50,.095,edge,s*.61,.43,z);
+      for(const y of [.26,.61])cylinder(body,.022,.018,steel,s*.61,y,z+Math.sign(z)*.055,'z');
+    }
+    for(const x of [-.46,.46])box(body,.055,.34,.024,worn,x,.43,s*.444);
+  }
+  box(body,1.18,.07,.72,foam,0,.255,0);
+  // Raised fitted lining around a central recess. The fragment rests face-up inside it.
+  for(const x of [-.46,.46])box(body,.28,.10,.70,cloth,x,.34,0);
+  for(const z of [-.30,.30])box(body,.66,.10,.10,cloth,0,.34,z);
+  for(const x of [-.45,.45]){
+    box(body,.15,.18,.045,steel,x,.56,.455);
+    box(body,.085,.12,.055,edge,x,.59,.484);
+    cylinder(body,.028,.13,steel,x,.62,.49,'x');
+    cylinder(body,.042,.24,steel,x,.70,-.44,'x');
+  }
+  // Folded metal carry handle with bolted mounts.
+  for(const x of [-.18,.18]){box(body,.105,.105,.035,steel,x,.38,.455);box(body,.055,.055,.10,edge,x,.38,.505);}
+  const handle=new THREE.Mesh(new THREE.TorusGeometry(.17,.026,8,24,Math.PI),edge);
+  handle.position.set(0,.38,.54);handle.rotation.z=Math.PI;body.add(handle);
+  const lid=new THREE.Group();lid.name='Reinforced hinged case lid';warCaseLid.add(lid);
+  box(lid,1.36,.085,.88,olive,0,.045,.435);
+  box(lid,1.18,.025,.72,foam,0,-.009,.435);
+  for(const s of [-1,1]){
+    box(lid,.075,.085,.89,edge,s*.64,.015,.435);
+    box(lid,1.31,.085,.075,edge,0,.015,.435+s*.40);
+    box(lid,.06,.018,.73,worn,s*.43,.096,.435);
+  }
+  for(const x of [-.45,.45])box(lid,.10,.09,.055,steel,x,.01,.88);
+  const label=document.createElement('canvas');label.width=512;label.height=160;
+  const lc=label.getContext('2d');lc.fillStyle='#454a37';lc.fillRect(0,0,512,160);lc.strokeStyle='#b5ac83';lc.lineWidth=5;lc.strokeRect(12,12,488,136);lc.fillStyle='#ddd1a4';lc.font='bold 41px monospace';lc.textAlign='center';lc.fillText('SIGNAL CORPS',256,66);lc.font='28px monospace';lc.fillText('FIELD CASE / 07',256,118);
+  const lt=new THREE.CanvasTexture(label);lt.colorSpace=THREE.SRGBColorSpace;
+  const plate=new THREE.Mesh(new THREE.PlaneGeometry(.72,.22),new THREE.MeshStandardMaterial({map:lt,roughness:.8}));
+  plate.position.set(0,.101,.435);plate.rotation.x=-Math.PI/2;lid.add(plate);
+  for(const g of [body,lid])g.traverse(o=>{if(o.isMesh){o.userData.action='watchCase';clickable.push(o);}});
+  const caseTarget=warTargets.find(t=>t.id==='watchCase');
+  if(caseTarget)caseTarget.fn=()=>{if(!warWired||warFragmentTaken)return;recoverWarFragment();};
+
+  // Finished research facility shell. All wall sections stop at the existing walkable route.
+  const shell=mat(0x314653,.73,.25), trim=mat(0x172a36,.56,.55), alloy=mat(0x7c929c,.47,.62),
+        panel=mat(0x405d6c,.58,.42), rubber=mat(0x1b3039,.85,.12), cyan=new THREE.MeshBasicMaterial({color:0x79cdd5});
+  const f=(w,h,d,m,x,y,z)=>box(futurePreview,w,h,d,m,x,y,z);
+  // Close the atrium's open rear wings and lab front walls rather than showing voids.
+  for(const s of [-1,1]){
+    f(3.77,5.75,.28,shell,s*4.79,2.78,-6.22);
+    f(10.98,5.75,.28,shell,s*8.44,2.78,-21.25);
+    f(.22,5.7,.25,alloy,s*2.77,2.78,-6.15);
+    f(.22,5.7,.25,alloy,s*2.77,2.78,-21.25);
+    f(.14,.18,12.1,trim,s*6.46,.09,0);
+    f(.12,.17,15.2,trim,s*2.75,.09,-13.75);
+    f(.13,.18,13.1,trim,s*13.77,.09,-28);
+  }
+  f(6.05,5.75,.28,shell,0,2.78,-25.75);
+  // Door frames on both sides of the cross-passage (clear opening at z -21.4 to -25.75).
+  for(const s of [-1,1]){
+    for(const z of [-21.45,-25.55])f(.26,4.25,.22,alloy,s*3.19,2.125,z);
+    f(.28,.40,4.30,trim,s*3.19,4.28,-23.50);
+    f(.13,.07,3.91,cyan,s*3.18,4.05,-23.50);
+  }
+  // Panel seams, inset metal ribs and lighting on the long hallway.
+  for(const z of [-8.5,-11.7,-14.9,-18.1]){
+    f(5.50,.22,.24,trim,0,5.58,z);
+    f(4.8,.045,.15,cyan,0,5.445,z);
+    for(const s of [-1,1]){
+      f(.085,4.52,.16,alloy,s*2.74,2.35,z);
+      f(.045,.13,2.75,alloy,s*2.75,3.94,z);
+      f(.045,.13,2.75,trim,s*2.75,.72,z);
+      f(.06,.68,1.65,panel,s*2.75,1.67,z);
+    }
+  }
+  for(const s of [-1,1]){
+    for(const z of [-4.5,-1.8,1.0,3.8]){
+      f(.09,4.85,.15,trim,s*6.48,2.65,z);
+      f(.05,.12,2.35,alloy,s*6.44,4.78,z);
+    }
+    f(.085,.095,11.7,cyan,s*6.42,4.95,0);
+    // Vertical light accents flank the entrance to the main passage.
+    f(.16,3.95,.10,trim,s*3.25,2.50,-6.04);
+    f(.075,3.55,.05,cyan,s*3.25,2.50,-5.97);
+    // Ceiling service channels on the lab perimeter.
+    for(const x of [s*5.1,s*9.1,s*12.7]){
+      f(.18,.25,12.8,trim,x,5.48,-28);
+      f(.095,.04,12.3,cyan,x,5.33,-28);
+    }
+  }
+  // Rear entrance bulkhead, service grille and identity plate.
+  f(4.0,3.65,.13,trim,0,1.85,6.06);
+  for(const s of [-1,1]){
+    f(1.82,3.35,.11,panel,s*.94,1.82,5.97);
+    f(.08,3.20,.045,alloy,s*.12,1.82,5.90);
+    f(.10,.80,.055,cyan,s*1.72,2.05,5.89);
+  }
+  for(let i=0;i<9;i++)f(1.55,.035,.035,alloy,-4.55,3.37+i*.10,-6.04);
+  futureCaption('AEON  /  ACCESS CONTROL',2.8,.43,-4.75,2.65,-6.03);
+  futureCaption('TEMPORAL SYSTEMS',2.75,.42,4.72,3.7,-6.03);
+  futureCaption('LAB ACCESS',2.8,.42,0,3.95,-25.58);
+  // ECHO's pedestal receives a grounded enclosed instrument chassis; retain all controls.
+  f(2.10,.72,1.20,trim,2.55,.56,-2.5);
+  f(1.95,.52,.035,panel,2.55,.60,-1.88);
+  for(let i=0;i<8;i++)f(.11,.26,.035,rubber,1.82+i*.205,.60,-1.85);
+  f(1.78,.045,.035,cyan,2.55,.90,-1.85);
+  // Equipment racks sit against the outside lab walls, outside the puzzle approach.
+  for(const s of [-1,1]){
+    for(const z of [-24.6,-28.0,-31.4]){
+      f(.62,2.50,1.75,trim,s*13.30,1.25,z);
+      f(.045,2.25,1.57,panel,s*12.97,1.28,z);
+      for(let j=0;j<5;j++){
+        f(.045,.22,1.36,rubber,s*12.92,.55+j*.34,z);
+        f(.046,.065,.12,cyan,s*12.89,.55+j*.34,z-.48);
+      }
+    }
+  }
+  // Floor edge markers are flush and leave a continuous navigation surface.
+  for(const z of [-9,-12,-15,-18]){
+    for(const s of [-1,1])f(.045,.012,2.6,alloy,s*2.43,.009,z);
+  }
+  // Prevent walking through the new perimeter equipment and the ECHO console.
+  const oldNav=futureNav;
+  futureNav=function(p){
+    if(!oldNav(p))return false;
+    if(Math.abs(p.x-2.55)<1.28&&Math.abs(p.z+2.5)<.88)return false;
+    if(Math.abs(p.x)>12.70&&[-24.6,-28,-31.4].some(z=>Math.abs(p.z-z)<1.02))return false;
+    return true;
+  };
+  window.TIME_FRACTURE_CASE_AEON=()=>({case:body.name,lid:lid.name,facilityFinished:true});
+})();
