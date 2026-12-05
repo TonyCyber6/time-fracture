@@ -1110,7 +1110,53 @@
 // Chapter 03 exit: visible relay-linked watch activator and cinematic time fracture.
 (function(){
   const gate=warTargets.find(t=>t.id==='warExit');
-  const gx=1.58,gz=-13.0,pz=-16.5;
+  const gx=0,gz=-13.0,pz=-16.5;
+  // Finish the room shells: close the exposed front faces and rear partition gaps.
+  // The central passage remains open, with two framed doorways into the rooms.
+  for(const side of [-1,1]){
+    wBox(11.15,5.9,.38,warConcrete,side*8.68,2.8,-21.27);
+    wBox(.30,5.7,1.05,warConcrete,side*3.05,2.8,-22.70);
+    wBox(.30,5.7,1.25,warConcrete,side*3.05,2.8,-26.24);
+    wBox(.30,5.7,.90,warConcrete,side*3.05,2.8,-34.05);
+    for(const z of [-23.27,-25.60])wBox(.42,4.60,.16,warSteel,side*3.05,2.30,z);
+    wBox(.42,.20,2.49,warSteel,side*3.05,4.53,-24.435);
+  }
+  wBox(6.15,5.9,.32,warConcrete,0,2.8,-26.20);
+  wBox(5.8,1.25,.36,warConcrete,0,5.10,-21.80);
+  wBox(5.8,.20,.40,warSteel,0,4.49,-21.80);
+  // Match the canvas to the physical sign aspect ratio; fit type without squeezing.
+  function warSignTexture(text,w,h,bg,fg){
+    const c=document.createElement('canvas'), ratio=w/h;
+    c.width=Math.max(64,Math.min(2048,Math.round(256*ratio)));
+    c.height=Math.max(32,Math.round(c.width/ratio));
+    const ctx=c.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,c.width,c.height);
+    ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';
+    const lines=text.split('\n'), lineH=c.height/(lines.length+.5);
+    let size=Math.floor(lineH*.72);
+    do{ctx.font='bold '+size+'px Courier New';if(lines.every(line=>ctx.measureText(line).width<=c.width*.90))break;size--;}while(size>5);
+    lines.forEach((line,i)=>ctx.fillText(line,c.width/2,c.height/2+(i-(lines.length-1)/2)*lineH));
+    const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+  }
+  function redoWarSign(x,y,z,text,bg,fg){
+    const sign=warPreview.children.find(o=>o.isMesh&&o.geometry.type==='PlaneGeometry'&&Math.abs(o.position.x-x)<.01&&Math.abs(o.position.y-y)<.01&&Math.abs(o.position.z-z)<.01);
+    if(!sign)return null;
+    const {width,height}=sign.geometry.parameters;
+    const old=sign.material.map;sign.material.map=warSignTexture(text,width,height,bg,fg);sign.material.needsUpdate=true;
+    if(old)old.dispose();return sign;
+  }
+  const signalSign=redoWarSign(0,4.30,-5.93,'SIGNAL STATION','#404943','#d8d7be');
+  if(signalSign)signalSign.position.y=5.13;
+  const directions=redoWarSign(0,4.42,-21.8,'← OPERATIONS     RELAY STORE →','#3b403c','#e3d6b2');
+  if(directions){
+    directions.geometry.dispose();directions.geometry=new THREE.PlaneGeometry(4.7,.52);
+    directions.material.map.dispose();directions.material.map=warSignTexture('← OPERATIONS     RELAY STORE →',4.7,.52,'#3b403c','#e3d6b2');
+    directions.position.set(0,5.05,-21.61);
+  }
+  redoWarSign(-3.39,2.12,-3.59,'??.?? MHz','#444f40','#d4dbae');
+  redoWarSign(2.22,1.341,-4.0,'TUNE\n6.24 MHz','#bfb39c','#302e27');
+  redoWarSign(-8.8,2.78,-34.32,'SIGNAL MAP\nNORTH RIDGE / 1944','#d3c5a4','#423b30');
+  redoWarSign(-5.0,2.65,-34.32,'ROUTING ORDER\nGEN  >  TX\nANT  >  RX\nCLOCK  >  REC','#bcb19b','#383628');
+  redoWarSign(8.75,2.54,-33.65,'SIGNAL RELAY / PATCH 07','#455a4d','#c5d4b8');
   const station=new THREE.Group();station.position.set(gx,0,gz);warPreview.add(station);
   const dark=new THREE.MeshStandardMaterial({color:0x303b36,metalness:.65,roughness:.62});
   const olive=new THREE.MeshStandardMaterial({color:0x626957,metalness:.45,roughness:.7});
@@ -1132,8 +1178,8 @@
       const bolt=mesh(new THREE.CylinderGeometry(.033,.033,.03,10),brass,x,1.09,z);bolt.rotation.x=Math.PI/2;
       const lamp=mesh(new THREE.SphereGeometry(.043,12,8),glow,x,1.39,z+side*.015);lamp.scale.z=.65;
     }
-    const tex=wLabel('WATCH RELAY',512,128,'#27332f','#e1d5b0');
-    const sign=mesh(new THREE.PlaneGeometry(.66,.14),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}),0,.92,z+side*.012);
+    const tex=warSignTexture('WATCH RELAY',.60,.19,'#27332f','#e1d5b0');
+    const sign=mesh(new THREE.PlaneGeometry(.60,.19),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}),0,.92,z+side*.012);
     if(side<0)sign.rotation.y=Math.PI;
   }
   // Side socket faces the walkable aisle; attached power conduit reaches the floor.
@@ -1148,7 +1194,12 @@
   gate.enabled=()=>warFragmentTaken&&!warEndingStarted;
   gate.fn=()=>warEnding();
   const oldNav=warNav;
-  warNav=function(p){return oldNav(p)&&!(Math.abs(p.x-gx)<.64&&Math.abs(p.z-gz)<.60);};
+  warNav=function(p){
+    if(!oldNav(p)|| (Math.abs(p.x-gx)<.64&&Math.abs(p.z-gz)<.60))return false;
+    if(p.z<-21.1&&Math.abs(Math.abs(p.x)-3.05)<.36&&!(p.z>-25.34&&p.z<-23.52))return false;
+    if(Math.abs(p.x)>3.35&&p.z>-21.65&&p.z<-21.1)return false;
+    return true;
+  };
   const portal=new THREE.Group();portal.position.set(0,1.63,pz);portal.visible=false;warPreview.add(portal);
   const ringMat=new THREE.MeshBasicMaterial({color:0x79eaff,transparent:true,opacity:.9,depthWrite:false});
   const rim=mesh(new THREE.TorusGeometry(1.05,.075,12,80),ringMat,0,0,0,portal);rim.scale.y=1.40;
@@ -1170,8 +1221,8 @@
   };
   warEnding=function(){
     if(warEndingStarted||!warFragmentTaken)return;
-    warEndingStarted=true;hero.visible=true;hero.position.set(.42,0,gz);hero.rotation.set(0,Math.PI/2,0);resetActing(hero);
-    film([pose(-1.62,2.25,gz+2.6,.85,1.45,gz),pose(-1.48,2.05,gz-.85,.85,1.40,gz),pose(-.95,2.25,gz+1.55,.93,1.5,gz)],3.5,()=>showDialog([
+    warEndingStarted=true;hero.visible=true;hero.position.set(-1.16,0,gz);hero.rotation.set(0,Math.PI/2,0);resetActing(hero);
+    film([pose(-1.9,2.25,gz+2.7,-.50,1.45,gz),pose(-1.85,2.05,gz-1.7,-.50,1.40,gz),pose(-1.75,2.25,gz+1.85,-.45,1.5,gz)],3.5,()=>showDialog([
       {who:'Protagonist',text:'The relay is reacting to the third piece of my watch.'},
       {who:'Radio Operator (radio)',text:'The emergency transmitter is working. We have one chance to warn the others before the bunker goes dark.'},
       {who:'Your response',text:'Do you stay to send the warning?',options:[
