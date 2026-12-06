@@ -1509,7 +1509,9 @@
   futureCaption('TEMPORAL SYSTEMS',2.75,.42,4.72,3.7,-6.03);
   futureCaption('LAB ACCESS',2.8,.42,0,3.95,-25.58);
   for(const side of [-1,1]){
-    const sign=futureCaption(side<0?'01 / OPTICS LAB':'02 / REACTOR CORE',2.75,.39,side*2.99,3.88,-23.5);
+    // Mount on the solid lintel, not across the open doorway below it.
+    f(.07,.34,2.85,panel,side*3.02,4.29,-23.5);
+    const sign=futureCaption(side<0?'01 / OPTICS LAB':'02 / REACTOR CORE',2.65,.29,side*2.975,4.29,-23.5);
     sign.rotation.y=-side*Math.PI/2;
   }
   // The old sign panels sat in front of empty space, now mount them inside their rooms.
@@ -1521,7 +1523,8 @@
     }
   }
   // Add wall-backed data panels to the atrium's blank left side.
-  for(const z of [-2.2,1.4]){
+  for(const z of [-3.25,.05]){
+    // Center each display in the clear bay between full-height atrium pilasters.
     f(.10,1.45,2.8,trim,-6.43,2.48,z);
     const screen=futureCaption(z<0?'AEON / SYSTEM STATUS':'TEMPORAL NETWORK',2.52,1.12,-6.35,2.48,z);
     screen.rotation.y=Math.PI/2;
@@ -1787,6 +1790,18 @@
     }
     box(.12,.12,12.1,graphite,s*6.43,5.53,0);
     box(.11,.10,12.4,light,s*13.65,5.54,-28);
+  }
+  // Remove the outdated duplicate OFFLINE label and mount the reactor wall sign
+  // forward of the new cladding, in the clear bay beyond the gantry post.
+  for(const o of original){
+    if(!o.isMesh||o.geometry.type!=='PlaneGeometry')continue;
+    const p=o.position;
+    if(near(p.x,-8.5)&&near(p.y,2.63)&&near(p.z,-34.54))o.visible=false;
+    if(near(p.x,10.4)&&near(p.y,3.85)&&near(p.z,-34.56)){
+      o.position.set(12.10,3.85,-34.445);
+      o.scale.x=2.55/2.95;
+      box(2.67,.62,.10,graphite,12.10,3.85,-34.505);
+    }
   }
   // Optical bench: instrument housings, cable channels, glass surrounds and status display.
   for(const x of [-10.10,-9.05,-8.0,-6.95]){
