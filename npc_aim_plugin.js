@@ -2218,3 +2218,47 @@
   window.TIME_FRACTURE_ENVIRONMENT_V17={ceiling:true,continuousNoise:false,eraDetails:true};
   console.info('TIME FRACTURE V17: finished cave shell, grounded era details, no shared noise beds');
 })();
+
+
+// Future finale: stand on the center of the hallway teleport platform.
+(function(){
+  const oldEnding=futureEnding;
+  const oldHeroUpdate=tfHeroUpdate;
+  const gate=futureTargets.find(target=>target.id==='futureExit');
+  function standOnPlatform(){
+    // The pad is .14m tall; anchor feet to its actual upper surface.
+    futureExit.updateWorldMatrix(true,true);
+    hero.position.copy(futureExit.localToWorld(new THREE.Vector3(0,.14,0)));
+    hero.rotation.set(0,Math.PI,0);
+  }
+  function portalIdle(dt){
+    standOnPlatform();
+    if(tfImportedHero.ready){
+      tfHeroPlayAction('Idle',.10);
+      tfImportedHero.mixer.update(Math.min(.06,Math.max(0,dt)));
+    }
+  }
+  futureEnding=function(...args){
+    const previous=cinema;
+    const result=oldEnding(...args);
+    if(futureEndingStarted&&cinema&&cinema!==previous){
+      portalIdle(0);
+      const p=hero.position;
+      cinema.shots=[
+        pose(p.x-1.65,p.y+2.15,p.z+3.4,p.x,p.y+.95,p.z),
+        pose(p.x+1.65,p.y+2.05,p.z-3.1,p.x,p.y+.95,p.z),
+        pose(p.x,p.y+2.25,p.z+3.6,p.x,p.y+.95,p.z)
+      ];
+    }
+    return result;
+  };
+  if(gate)gate.fn=()=>futureEnding();
+  tfHeroUpdate=function(dt){
+    if(futurePreview.visible&&futureEndingStarted&&hero.visible&&
+       (state==='film'||state==='dialog')){
+      portalIdle(dt);
+      return;
+    }
+    return oldHeroUpdate(dt);
+  };
+})();
